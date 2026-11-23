@@ -84,6 +84,44 @@ production hosting are outside this assignment.
   Code machine and attach the launcher logs under `.cache/run-all/<run-id>/`
   if the crash recurs.
 
+### Biplob re-validation record — 23 November 2026 (post-`e6dcaf5`)
+
+- Re-verified backend, database and Docker service integration against updated
+  `dev` (`e6dcaf5`), which introduced migration `20261122_07` (report
+  verification, `disliked_report` moderation, `traffic_jam` category),
+  multi-source road status and updated `dhaka-manik-mia` segment mappings.
+- **API & lifecycle tests (B1, B2):** `uv run pytest -v` passed **132 tests**
+  (7 opt-in database tests skipped); `RUN_POSTGRES_TESTS=1 uv run pytest tests/test_postgres.py -v`
+  passed all **7** real PostgreSQL 17 / MongoDB 8 integration tests (**139/139**
+  total). `uv run ruff check app tests` passed with no errors.
+  `scripts/tests/` passed **17 tests** (18 subtests).
+- **Schema, migrations, bootstrap & persistence (B3):** `db/schema.sql` matches
+  `db/generate_schema.py` output. `./scripts/migrate.sh` upgraded an existing
+  local database cleanly from `20261031_06` to head `20261122_07`. Running
+  `./scripts/seed.sh` twice remained idempotent and seeded all 9 categories
+  including `traffic_jam`. Stopping with `./scripts/start.sh --stop` and
+  restarting data services preserved `alembic_version = 20261122_07` and named
+  volumes.
+- **Full Docker stack, workers & upgrade note (B4):** `./scripts/start.sh`
+  started all 10 services (`db`, `redis`, `mongodb`, `mailpit`, `ml-service`,
+  `api`, `project-events`, `classify-reports`, `web`, `nginx`) cleanly. On an
+  existing `ml_weights` volume from before `fix/road-mapping-consistency`,
+  `ml-service` `/ready` rejected the stale `road-risk.joblib` for
+  `dhaka-manik-mia` as designed; retraining inside the container
+  (`docker compose -f infra/docker-compose.local.yml exec -T ml-service uv run --no-sync python -m app.train_road_risk`)
+  and restarting `ml-service` brought `/ready` to `road_risk_model: "loaded"`
+  and verified HTTP 200 on `/api/v1/map/predictions`, `/api/v1/map/road-status`,
+  `http://localhost:3000/login` and `http://localhost:8080/`. The stack was
+  stopped without deleting volumes.
+- **Isolated E2E fixture review (Phase 3):** Reviewed and confirmed
+  `apps/web/e2e/fixtures/seed_accounts.py` and `apps/web/e2e/docker-compose.e2e.yml`
+  (isolated Compose project, `E2E_ISOLATED_STACK=1` guard, `@example.com`-only
+  synthetic accounts, blanked real admin env vars, idempotent in-place account
+  and approved-worker setup).
+- **Still blocked on Linux:** The Windows PowerShell/VS Code crash check
+  (`.\run.ps1 -Check` and `.cache/run-all/<run-id>/` logs) remains pending on
+  an affected Windows machine.
+
 ## Nafisha — ML, maps and integration testing
 
 **Primary files:** `apps/ml-service/`, `packages/data/`, `packages/new-data/`,
