@@ -1,0 +1,475 @@
+.page {
+  padding-block: clamp(1.25rem, 4vw, 3rem) 5rem;
+}
+
+.intro {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 1.25rem;
+  background: var(--surface);
+}
+
+.introCopy {
+  align-self: center;
+  padding: clamp(1.25rem, 3vw, 2rem) clamp(1.25rem, 3.5vw, 2.5rem);
+}
+
+.introVisual {
+  position: relative;
+  min-block-size: 13rem;
+  background: var(--art);
+}
+
+.introImage {
+  object-fit: cover;
+  object-position: center 60%;
+}
+
+:global([data-theme=dark]) .introImage {
+  filter: brightness(.85);
+}
+
+.kicker {
+  margin: 0 0 .5rem;
+  color: var(--blue);
+  font-size: .8125rem;
+  font-weight: 700;
+}
+
+.intro h1 {
+  margin: 0;
+  font-size: clamp(2.375rem, 5vw, 4.25rem);
+  font-weight: 720;
+  line-height: 1.06;
+}
+
+.summary {
+  max-width: 44ch;
+  margin: .75rem 0 1.125rem;
+  font-size: clamp(.9375rem, 1.5vw, 1.125rem);
+  line-height: 1.55;
+}
+
+.introActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .75rem 1rem;
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: 11rem minmax(0, 1fr);
+  align-items: start;
+  gap: clamp(1.5rem, 5vw, 4rem);
+  margin-block-start: clamp(1.5rem, 3vw, 2.5rem);
+}
+
+.contents {
+  position: sticky;
+  inset-block-start: calc(var(--site-header-height) + 1.25rem);
+}
+
+.contents h2 {
+  margin-block-end: .625rem;
+  font-size: .8125rem;
+  letter-spacing: 0;
+}
+
+.contents ul,
+.references {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.contents a {
+  display: inline-block;
+  padding-block: .375rem;
+  color: var(--muted);
+  font-size: .875rem;
+}
+
+.contents a:hover,
+.reference:hover {
+  color: var(--blue);
+  text-decoration: underline;
+  text-underline-offset: .22em;
+}
+
+.content > section + section {
+  border-block-start: 1px solid var(--line);
+  margin-block-start: 2.5rem;
+  padding-block-start: 2.5rem;
+}
+
+.content h2 {
+  margin: 0 0 1rem;
+}
+
+.content h3,
+.detailList dt {
+  margin: 0 0 .375rem;
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: -.01em;
+}
+
+.content > section > p:not(.kicker, .callout, .localAddresses) {
+  max-width: 78ch;
+  margin-block-end: 1.25rem;
+}
+
+.diagram {
+  --grid-line: color-mix(in srgb, var(--blue) 13%, transparent);
+  --wire: color-mix(in srgb, var(--blue) 78%, var(--surface));
+  container-type: inline-size;
+  margin: 0;
+  padding: clamp(1rem, 3vw, 2rem);
+  border: 1px solid var(--line);
+  border-radius: 1.25rem;
+  background:
+    linear-gradient(var(--grid-line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid-line) 1px, transparent 1px),
+    color-mix(in srgb, var(--blue) 6%, var(--bg));
+  background-size: 1.75rem 1.75rem;
+}
+
+.diagramGrid {
+  --node-gap: clamp(1.375rem, 4cqw, 2.5rem);
+  --rail-height: 3.25rem;
+  display: grid;
+  grid-template-areas:
+    "web api ml"
+    "rail rail rail"
+    "database redis workers";
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-rows: auto var(--rail-height) auto;
+  column-gap: var(--node-gap);
+}
+
+.diagramNode,
+.card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: .875rem;
+  padding: 1rem;
+}
+
+.diagramNode {
+  position: relative;
+  border-color: color-mix(in srgb, var(--blue) 28%, var(--line));
+}
+
+.web { grid-area: web; }
+.api {
+  grid-area: api;
+  background: #163d66;
+  border-color: #3a6c9f;
+  color: #f4f8ff;
+}
+.ml { grid-area: ml; }
+.database { grid-area: database; }
+.redis { grid-area: redis; }
+.workers { grid-area: workers; }
+
+.diagramNode h3 {
+  margin-block-end: .25rem;
+  font-size: 1.0625rem;
+  line-height: 1.3;
+}
+
+.diagramNode p {
+  margin: 0;
+  font-size: .8125rem;
+  line-height: 1.45;
+}
+
+.api p { color: #d0e4f8; }
+
+.nodeIcon {
+  position: relative;
+  display: grid;
+  place-items: center;
+  inline-size: 2rem;
+  block-size: 2rem;
+  margin-block-end: .75rem;
+  border-radius: .625rem;
+  background: color-mix(in srgb, var(--blue) 14%, var(--surface));
+  color: var(--blue);
+  font: 700 1rem/1 "Segoe UI Symbol", sans-serif;
+}
+
+.api .nodeIcon { background: #ffffff20; color: inherit; }
+
+.web .nodeIcon::before,
+.database .nodeIcon::before,
+.database .nodeIcon::after {
+  content: "";
+  inline-size: .875rem;
+  block-size: .625rem;
+  border: 1.5px solid currentColor;
+}
+
+.web .nodeIcon::before { border-radius: 2px; transform: translateY(-2px); }
+.web .nodeIcon::after {
+  content: "";
+  position: absolute;
+  inset-block-end: .5rem;
+  inline-size: .5625rem;
+  block-size: .3125rem;
+  border-block-end: 1.5px solid currentColor;
+  background: linear-gradient(currentColor, currentColor) center / 1.5px 100% no-repeat;
+}
+
+.database .nodeIcon::before {
+  block-size: .9375rem;
+  border-radius: 50% / 25%;
+}
+.database .nodeIcon::after {
+  position: absolute;
+  inset-block-start: .53125rem;
+  block-size: .375rem;
+  border-radius: 50%;
+}
+
+.diagramNode::before,
+.diagramNode::after,
+.rail::before,
+.rail::after {
+  position: absolute;
+  pointer-events: none;
+}
+
+.web::after,
+.api::after {
+  content: "";
+  inset-block-start: 50%;
+  inset-inline-start: 100%;
+  inline-size: var(--node-gap);
+  block-size: .5rem;
+  transform: translateY(-50%);
+  background: var(--wire);
+  clip-path: polygon(0 38%, calc(100% - .375rem) 38%, calc(100% - .375rem) 0, 100% 50%, calc(100% - .375rem) 100%, calc(100% - .375rem) 62%, 0 62%);
+}
+
+.rail {
+  position: relative;
+  grid-area: rail;
+  margin-inline: calc((100% - 2 * var(--node-gap)) / 6);
+}
+
+.rail::before {
+  content: "";
+  inset-block-start: 50%;
+  inset-inline: 0;
+  border-block-start: 2px solid var(--wire);
+}
+
+.rail::after,
+.database::before,
+.workers::before {
+  content: "";
+  inset-inline-start: 50%;
+  inline-size: 2px;
+  background: var(--wire);
+}
+.rail::after { inset-block: 0; }
+.database::before,
+.workers::before {
+  inset-block-end: 100%;
+  block-size: calc(var(--rail-height) / 2);
+}
+
+.database::after,
+.redis::after,
+.workers::after {
+  content: "";
+  inset-inline-start: 50%;
+  inset-block-end: 100%;
+  transform: translateX(-50%);
+  border-inline: .25rem solid transparent;
+  border-block-start: .4375rem solid var(--wire);
+}
+
+@container (max-width: 37rem) {
+  .diagramGrid {
+    --node-gap: .875rem;
+    --branch-indent: 1rem;
+    grid-template-areas: "web" "api" "ml" "database" "redis" "workers";
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+    row-gap: var(--node-gap);
+  }
+
+  .diagramNode {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    column-gap: .75rem;
+    padding: .75rem;
+  }
+  .nodeIcon { grid-row: span 2; margin: 0; }
+  .rail, .api::after { display: none; }
+
+  .web::after {
+    inset: 100% auto auto 50%;
+    inline-size: .5rem;
+    block-size: var(--node-gap);
+    transform: translateX(-50%);
+    clip-path: polygon(38% 0, 62% 0, 62% calc(100% - .375rem), 100% calc(100% - .375rem), 50% 100%, 0 calc(100% - .375rem), 38% calc(100% - .375rem));
+  }
+  .api::before {
+    content: "";
+    inset: 100% auto auto 0;
+    inline-size: 2px;
+    block-size: var(--node-gap);
+    background: var(--wire);
+  }
+
+  :is(.ml, .database, .redis, .workers) { margin-inline-start: var(--branch-indent); }
+  :is(.ml, .database, .redis, .workers)::before {
+    content: "";
+    inset: calc(-1 * var(--node-gap)) auto 0 calc(-1 * var(--branch-indent));
+    block-size: auto;
+    inline-size: 2px;
+    background: var(--wire);
+  }
+  .workers::before { inset-block-end: 50%; }
+  :is(.ml, .database, .redis, .workers)::after {
+    content: "";
+    inset: 50% auto auto calc(-1 * var(--branch-indent));
+    inline-size: var(--branch-indent);
+    block-size: .5rem;
+    transform: translateY(-50%);
+    border: 0;
+    background: var(--wire);
+    clip-path: polygon(0 38%, calc(100% - .375rem) 38%, calc(100% - .375rem) 0, 100% 50%, calc(100% - .375rem) 100%, calc(100% - .375rem) 62%, 0 62%);
+  }
+}
+
+.card p,
+.steps p,
+.roadmap p,
+.detailList dd {
+  margin: 0;
+  font-size: .875rem;
+  line-height: 1.65;
+}
+
+.cards,
+.commands {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .875rem;
+}
+
+.steps,
+.roadmap {
+  margin: 0;
+  padding-inline-start: 1.5rem;
+}
+
+.steps li,
+.roadmap li {
+  padding-inline-start: .25rem;
+}
+
+.steps li + li,
+.roadmap li + li {
+  margin-block-start: 1.125rem;
+}
+
+.steps li::marker,
+.roadmap li::marker {
+  color: var(--blue);
+  font-weight: 700;
+}
+
+.detailList { margin: 0; }
+
+.detailList > div + div {
+  border-block-start: 1px solid var(--line);
+  margin-block-start: 1rem;
+  padding-block-start: 1rem;
+}
+
+.detailList dd { color: var(--muted); }
+
+.callout {
+  margin: 1.125rem 0 0;
+  padding: .875rem 1rem;
+  border-inline-start: 2px solid var(--blue);
+  border-radius: 0 .5rem .5rem 0;
+  background: var(--soft);
+  font-size: .875rem;
+}
+
+.card .role {
+  margin-block-end: .375rem;
+  color: var(--blue);
+  font-weight: 700;
+}
+
+.commands pre {
+  margin: 0;
+  padding: .75rem;
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: .5rem;
+  background: var(--soft);
+  font-size: .875rem;
+}
+
+.localAddresses {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: .25rem .5rem;
+  margin: 1rem 0;
+  font-size: .875rem;
+}
+
+.content p code {
+  border-radius: .25rem;
+  padding-inline: .25em;
+  background: var(--soft);
+  color: var(--ink);
+  font-size: .875em;
+}
+
+.references {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .625rem 1rem;
+}
+
+.reference {
+  color: var(--blue);
+  font-size: .875rem;
+  font-weight: 600;
+}
+
+@media (max-width: 900px) {
+  .layout { grid-template-columns: 1fr; }
+  .contents {
+    position: static;
+    border-block-end: 1px solid var(--line);
+    padding-block-end: 1rem;
+  }
+  .contents ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 1.25rem;
+  }
+}
+
+@media (max-width: 680px) {
+  .intro { grid-template-columns: 1fr; }
+  .introVisual { min-block-size: clamp(6rem, 32vw, 9rem); }
+  .introActions { column-gap: .75rem; }
+  .introActions > :global(.button) { padding-inline: .875rem; }
+  .cards, .commands, .references { grid-template-columns: 1fr; }
+}

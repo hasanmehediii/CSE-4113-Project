@@ -64,22 +64,42 @@ export default function DhakaWeather() {
   const [icon, en, bn] = weather ? condition(weather.weather_code, weather.is_day === 1) : ["☁", "", ""];
   const updated = weather ? new Intl.DateTimeFormat(locale, { timeZone: "Asia/Dhaka", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }).format(new Date(weather.time * 1000)) : "";
 
-  return <section className="dhaka-weather" aria-label={t("Dhaka weather", "ঢাকার আবহাওয়া")}>
-    <div className="weather-heading"><span className="eyebrow">{t("DHAKA WEATHER", "ঢাকার আবহাওয়া")}</span><span className="weather-label">{t("Now", "এখন")}</span></div>
-    <div aria-live="polite">
+  return <section className="dhaka-weather" aria-labelledby="dhaka-weather-heading">
+    <h3 className="weather-heading" id="dhaka-weather-heading">{t("Dhaka weather", "ঢাকার আবহাওয়া")}</h3>
+    <div className="weather-reading" aria-live="polite">
       {weather ? <>
-        <div className="weather-current"><span className="weather-icon" aria-hidden="true">{icon}</span><div><strong className="weather-temperature">{number(weather.temperature_2m)}°<small>C</small></strong><p>{t(en, bn)}</p></div></div>
-        <p className="weather-feels">{t("Feels like", "অনুভূত তাপমাত্রা")} {number(weather.apparent_temperature)}°C</p>
+        <div className="weather-current">
+          <div>
+            <strong className="weather-temperature">{number(weather.temperature_2m)}<span>°C</span></strong>
+            <p className="weather-condition">{t(en, bn)}</p>
+            <p className="weather-feels">{t("Feels like", "অনুভূত তাপমাত্রা")} {number(weather.apparent_temperature)}°C</p>
+          </div>
+          <span className="weather-icon" aria-hidden="true">{icon}{"\uFE0E"}</span>
+        </div>
         <dl className="weather-metrics">
-          <div><dt>{t("Rain · last 15 min", "বৃষ্টি · গত ১৫ মিনিট")}</dt><dd>{number(weather.precipitation, 1)} {t("mm", "মিমি")}</dd></div>
-          <div><dt>{t("Humidity", "আর্দ্রতা")}</dt><dd>{number(weather.relative_humidity_2m)}%</dd></div>
-          <div><dt>{t("Wind", "বাতাস")}</dt><dd>{number(weather.wind_speed_10m, 1)} {t("km/h", "কিমি/ঘণ্টা")}</dd></div>
+          <div>
+            <dt>{t("Rain", "বৃষ্টি")} <span>{t("Last 15 min", "গত ১৫ মিনিট")}</span></dt>
+            <dd>{number(weather.precipitation, 1)} <span>{t("mm", "মিমি")}</span></dd>
+          </div>
+          <div>
+            <dt>{t("Humidity", "আর্দ্রতা")}</dt>
+            <dd>{number(weather.relative_humidity_2m)}<span>%</span></dd>
+          </div>
+          <div>
+            <dt>{t("Wind", "বাতাস")}</dt>
+            <dd>{number(weather.wind_speed_10m, 1)} <span>{t("km/h", "কিমি/ঘণ্টা")}</span></dd>
+          </div>
         </dl>
         <p className="weather-updated">{t("As of", "তথ্যের সময়")} {updated} · {t("Dhaka time", "ঢাকার সময়")}</p>
       </> : <p className="weather-placeholder">{failed ? t("Weather is temporarily unavailable.", "আবহাওয়ার তথ্য আপাতত পাওয়া যাচ্ছে না।") : t("Loading Dhaka weather…", "ঢাকার আবহাওয়া লোড হচ্ছে…")}</p>}
-      {failed && <div className="weather-error">{weather && <p>{t("Refresh unavailable. Showing the last update.", "নতুন তথ্য পাওয়া যায়নি। সর্বশেষ তথ্য দেখানো হচ্ছে।")}</p>}<button type="button" onClick={() => { setFailed(false); setAttempt(value => value + 1); }}>{t("Try again", "আবার চেষ্টা করুন")}</button></div>}
+      {failed && <div className="weather-error">
+        {weather && <p>{t("Refresh unavailable. Showing the last update.", "নতুন তথ্য পাওয়া যায়নি। সর্বশেষ তথ্য দেখানো হচ্ছে।")}</p>}
+        <button type="button" onClick={() => { setFailed(false); setAttempt(value => value + 1); }}>{t("Try again", "আবার চেষ্টা করুন")}</button>
+      </div>}
     </div>
-    <p className="weather-note">{t("For information only. Road-risk predictions on the map use the rainfall amount you enter, not this reading.", "শুধু তথ্যের জন্য। মানচিত্রের রাস্তার ঝুঁকির পূর্বাভাসে এই তথ্য নয়, আপনার দেওয়া বৃষ্টির পরিমাণ ব্যবহার হয়।")}</p>
-    <p className="weather-source">{t("Weather model data by", "আবহাওয়ার মডেল তথ্য")} <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo ↗</a></p>
+    <div className="weather-footer">
+      <p>{t("For information only. Road-risk predictions on the map use the rainfall amount you enter, not this reading.", "শুধু তথ্যের জন্য। মানচিত্রের রাস্তার ঝুঁকির পূর্বাভাসে এই তথ্য নয়, আপনার দেওয়া বৃষ্টির পরিমাণ ব্যবহার হয়।")}</p>
+      <p>{t("Weather model data by", "আবহাওয়ার মডেল তথ্য")} <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo ↗</a></p>
+    </div>
   </section>;
 }
