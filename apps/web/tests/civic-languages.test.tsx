@@ -571,7 +571,7 @@ test("landing hero uses all three supplied images and loops every two seconds", 
     assert.equal(document.querySelectorAll(".hero-slide.is-active").length, 1);
   }
   assert.equal(document.querySelector<HTMLAnchorElement>(".hero-primary-action")?.getAttribute("href"), "/complaints/new");
-  assert.equal(document.querySelector<HTMLAnchorElement>(".hero-map-action")?.getAttribute("href"), "/map");
+  assert.equal(document.querySelector<HTMLAnchorElement>(".hero-map-action")?.getAttribute("href"), "/#dhaka-map");
 });
 
 test("hero playback controls pause and resume, with Bangla text preserving the current banner", async context => {
@@ -607,14 +607,23 @@ test("reduced motion keeps the background still while allowing manual banner sel
 
 test("navbar menu, language and theme controls remain functional with keyboard dismissal", async () => {
   await mount(workspace.CommunityPage);
+  const navbar = document.querySelector(".site-header nav")!;
+  assert.equal(document.querySelectorAll("nav").length, 1);
+  assert.equal(navbar.querySelector('.nav-links a[href="/#dhaka-map"]')?.textContent, "Dhaka map");
+  assert.equal(navbar.querySelector('.nav-links a[href="/map"]')?.textContent, "Live map");
+  assert.equal(navbar.querySelector('.nav-links a[href="/community"]')?.textContent, "My contributions");
+  assert.equal(navbar.querySelector('.nav-links a[href="/docs"]')?.textContent, "Docs");
   const menu = document.querySelector<HTMLButtonElement>(".menu-toggle")!;
   const navigation = document.getElementById("mobile-nav")!;
+  assert.ok(navbar.contains(navigation));
+  assert.equal(navigation.querySelector('a[href="/workers/apply"]')?.textContent, "Become a worker");
   assert.equal(navigation.hidden, true);
   await act(async () => { menu.click(); });
   assert.equal(menu.getAttribute("aria-expanded"), "true");
   assert.equal(navigation.hidden, false);
   await toggle();
   assert.ok(navigation.textContent?.includes("ঢাকার মানচিত্র"));
+  assert.equal(navigation.querySelector('a[href="/docs"]')?.textContent, "প্রকল্প পরিচিতি");
   await act(async () => { document.dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "Escape", bubbles: true })); });
   assert.equal(menu.getAttribute("aria-expanded"), "false");
   assert.equal(navigation.hidden, true);
@@ -997,19 +1006,21 @@ test("recovery page translates, preserves draft inputs across language switch an
   assert.ok(content().includes("ইনবক্স দেখুন"));
 });
 
-test("account service links translate properly between English and Bangla", async () => {
+test("account service links live in the top navbar and translate in both languages", async () => {
   signedIn = true;
   userRole = "citizen";
   await mount(() => <AccountPage />);
-  assert.ok(content().includes("My reports & points"));
-  assert.ok(content().includes("Community reports"));
-  assert.ok(content().includes("Report an issue"));
-  assert.ok(content().includes("Apply as worker"));
+  assert.equal(document.querySelector("main nav"), null);
+  const navbar = () => document.querySelector(".site-header nav")!.textContent!;
+  assert.ok(navbar().includes("My contributions"));
+  assert.ok(navbar().includes("Community reports"));
+  assert.ok(navbar().includes("Report an issue"));
+  assert.ok(navbar().includes("Become a worker"));
   await toggle();
-  assert.ok(content().includes("আমার অভিযোগ ও পয়েন্ট"));
-  assert.ok(content().includes("কমিউনিটি রিপোর্ট"));
-  assert.ok(content().includes("সমস্যা জানান"));
-  assert.ok(content().includes("সেবাকর্মী আবেদন"));
+  assert.ok(navbar().includes("আমার অবদান"));
+  assert.ok(navbar().includes("এলাকাবাসীর তথ্য"));
+  assert.ok(navbar().includes("সমস্যা জানান"));
+  assert.ok(navbar().includes("সেবাকর্মী হওয়ার আবেদন"));
 });
 
 test("civicValidationMessage formats invalid email address message in English and Bangla (Issue #4)", async () => {

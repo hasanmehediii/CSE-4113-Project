@@ -42,13 +42,19 @@ export function CivicFileInput({ name = "photo" }: { name?: string }) {
     return <span className="civic-file-control"><input ref={input} id={id} className="civic-file-native" type="file" name={name} accept="image/jpeg,image/png,image/webp" aria-label={tr("Choose a photo")} onChange={event => setSelected(event.currentTarget.files?.[0]?.name || "")} /><button type="button" className="button secondary" aria-controls={id} onClick={() => input.current?.click()}>{tr("Choose a photo")}</button><span aria-live="polite">{selected || tr("No photo selected")}</span></span>;
 }
 export function CivicShell({ title, intro, children }: {
-    title: string;
-    intro?: string;
+    title: ReactNode;
+    intro?: ReactNode;
     children: ReactNode;
 }) {
     const { tr } = useCivicLocale();
-    const { user } = useApp();
-    return <main id="main" className="container civic-shell"><nav className="civic-nav" aria-label={tr("City services")}><Link href="/map">{tr("Live map")}</Link><Link href="/complaints">{tr("Community reports")}</Link><Link href="/complaints/new">{tr("Report an issue")}</Link>{user && <Link href="/community">{tr("My contributions")}</Link>}{user?.role === "citizen" && <Link href="/workers/apply">{tr("Become a worker")}</Link>}{user?.role === "worker" && <Link href="/worker">{tr("Worker dashboard")}</Link>}{user?.role === "admin" && <Link href="/admin">{tr("Mayor dashboard")}</Link>}</nav><header className="civic-heading"><span className="eyebrow">{tr("DHAKA \u2022 COMMUNITY SERVICES")}</span><h1>{title}</h1>{intro && <p>{intro}</p>}</header>{children}</main>;
+    return <main id="main" className="container civic-shell">
+        <header className="civic-heading">
+            <span className="eyebrow">{tr("DHAKA \u2022 COMMUNITY SERVICES")}</span>
+            <h1>{title}</h1>
+            {intro && <p>{intro}</p>}
+        </header>
+        {children}
+    </main>;
 }
 export function Gate({ roles, children }: {
     roles?: string[];

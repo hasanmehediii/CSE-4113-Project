@@ -8,6 +8,7 @@
   --line:#e0e7e5;
   --blue:#086bbc;
   --blue-hover:#04548f;
+  --button-ink:#fff;
   --soft:#eaf5fb;
   --art:#e4f3fb;
   --green:#22735c;
@@ -18,17 +19,23 @@
 }
 :root[data-theme=dark] {
   color-scheme:dark;
-  --bg:#0e1920;
-  --surface:#15252f;
-  --ink:#eef5f8;
-  --muted:#a8bbc5;
-  --line:#2a3c47;
-  --blue:#58b6f9;
-  --blue-hover:#85cbfc;
-  --soft:#183445;
-  --art:#183644;
-  --green:#8cd8b1;
-  --shadow:0 12px 40px #0003
+  --bg:#09090b;
+  --surface:#151518;
+  --ink:#f4f4f5;
+  --muted:#b3b3bc;
+  --line:#34343b;
+  --blue:#7db4ff;
+  --blue-hover:#a4ccff;
+  --button-ink:#101218;
+  --soft:#222226;
+  --art:#27272c;
+  --green:#79d7a8;
+  --danger:#f5a4a4;
+  --danger-surface:#382124;
+  --warning:#eabd79;
+  --warning-surface:#34291d;
+  --success-surface:#1a3027;
+  --shadow:0 12px 40px #0006
 }
 * {
   box-sizing:border-box
@@ -121,7 +128,7 @@ em {
   gap:22px;
   padding:16px 23px;
   background:var(--blue);
-  color:var(--surface);
+  color:var(--button-ink);
   font-size:13px;
   font-weight:700;
   border:1px solid transparent;
@@ -132,9 +139,6 @@ em {
 .button:hover {
   background:var(--blue-hover);
   transform:translateY(-2px)
-}
-[data-theme=dark] .button {
-  color:#102333
 }
 .button.secondary {
   background:var(--surface);
@@ -813,7 +817,9 @@ em {
   border-color:#c0474740
 }
 [data-theme=dark] .alert.error {
-  color:#ffaaaa
+  background:var(--danger-surface);
+  color:var(--danger);
+  border-color:color-mix(in srgb, var(--danger) 35%, var(--line))
 }
 .divider {
   display:flex;
@@ -1340,7 +1346,6 @@ html[lang=bn] .hero h1 {
 .auth-panel > .text-link { margin-top:18px; }
 .auth-panel .success-panel { border:1px solid var(--line); padding:28px; }
 [data-theme=dark] .auth-shell { box-shadow:0 24px 80px #0003; }
-[data-theme=dark] .auth-story { background:radial-gradient(ellipse at 90% 55%, #144b63 0%, transparent 65%), #0d2637; }
 [data-theme=dark] .auth-mode-switch a[aria-current=page] { background:var(--soft); }
 html[lang=bn] .auth-story-badge, html[lang=bn] .auth-story-bottom div > span { letter-spacing:0; }
 

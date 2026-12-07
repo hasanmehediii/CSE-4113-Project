@@ -47,7 +47,7 @@ export default function LandingHero() {
         <p className="landing-hero-description">{t("Report local problems, follow work on the ground, and help keep your neighbourhood moving. A better city begins with all of us.", "এলাকার সমস্যা জানান, কাজের অগ্রগতি দেখুন, আর সচল রাখুন আপনার পাড়া। সবার অংশগ্রহণেই গড়ে উঠবে সুন্দর ঢাকা।")}</p>
         <div className="landing-hero-actions">
           <Link className="button hero-primary-action" href="/complaints/new">{t("Report an issue", "সমস্যা জানান")}<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="M4 12h15m-6-6 6 6-6 6" /></svg></Link>
-          <Link className="button hero-map-action" href="/map"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" aria-hidden="true"><path d="m9 4-6 3v14l6-3 6 3 6-3V4l-6 3-6-3Z" /><path d="M9 4v14m6-11v14" /></svg>{t("Explore Dhaka map", "ঢাকার মানচিত্র দেখুন")}</Link>
+          <Link className="button hero-map-action" href="/#dhaka-map"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" aria-hidden="true"><path d="m9 4-6 3v14l6-3 6 3 6-3V4l-6 3-6-3Z" /><path d="M9 4v14m6-11v14" /></svg>{t("Explore Dhaka map", "ঢাকার মানচিত্র দেখুন")}</Link>
         </div>
         <p className="landing-hero-note">{t("Open to everyone. Built for our city.", "সবার জন্য উন্মুক্ত। আমাদের শহরের জন্য।")}</p>
       </div>
