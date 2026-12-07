@@ -9,7 +9,6 @@ export default function HomePage() {
   const { t, user } = useApp();
   return <main id="main">
     <LandingHero />
-    <div className="principles"><div className="container"><span>{t("A city that cares starts with us", "যত্নের শহর শুরু হোক আমাদের হাতে")}</span><strong>◉ {t("Community first", "সবার আগে মানুষ")}</strong><strong>⌖ {t("Locally connected", "নিজ এলাকার পাশে")}</strong><strong>↗ {t("Visible progress", "দৃশ্যমান অগ্রগতি")}</strong></div></div>
     <DhakaMapPreview />
     <section className="section container" id="how-it-works"><div className="section-heading"><div><span className="eyebrow">{t("FROM CONCERN TO ACTION", "সমস্যা থেকে সমাধানের পথে")}</span><h2>{t("A small step. A clearer path.", "ছোট পদক্ষেপে, সুন্দর পথ।")}</h2></div><p>{t("The reporting experience we’re building puts your neighbourhood at the centre.", "আপনার এলাকাকে গুরুত্ব দিয়েই তৈরি হচ্ছে আমাদের অভিযোগ ব্যবস্থা।")}</p></div>
       <div className="steps">{[

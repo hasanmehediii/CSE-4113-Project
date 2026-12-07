@@ -464,25 +464,6 @@ em {
   letter-spacing:.15em;
   color:var(--muted)
 }
-.principles {
-  border-block:1px solid var(--line);
-  padding:26px 0
-}
-.principles .container {
-  display:flex;
-  align-items:center;
-  justify-content:space-between;
-  gap:24px;
-  flex-wrap:wrap
-}
-.principles span {
-  font-size:12px;
-  color:var(--muted)
-}
-.principles strong {
-  font-size:14px;
-  font-weight:600
-}
 .section {
   padding-block:82px
 }
@@ -1075,17 +1056,6 @@ html[lang=bn] .hero h1 {
   }
   .hero-note {
     margin-top:25px
-  }
-  .principles .container {
-    justify-content:center;
-    gap:18px 25px
-  }
-  .principles span {
-    width:100%;
-    text-align:center
-  }
-  .principles strong {
-    font-size:12px
   }
   .section {
     padding-block:55px
