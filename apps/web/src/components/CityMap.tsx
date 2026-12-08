@@ -13,6 +13,13 @@ import { statusColor, statusValue, type RoadStatusResponse, type StatusHazard, t
 import { api } from "@/lib/api-client";
 import { dhakaDateTime, isRoadForecast, mapProvider, PREDICTION_INVALID, predictionFailure, type PredictionFailure, type RoadForecast } from "@/lib/road-map";
 
+const mapLayers = [
+  { value: "community", title: "Community reports", icon: "M4 4h16v12H9l-5 4V4Zm4 5h8m-8 3h5" },
+  { value: "roads", title: "Road updates", icon: "m8 3-4 18m12-18 4 18M12 4v3m0 4v3m0 4v3" },
+  { value: "predictions", title: "Predicted risk", icon: "M3 4v16h18M6 15l4-5 4 2 6-8m-5 0h5v5" },
+  { value: "status", title: "Traffic & water", icon: "M12 2s-6 6.5-6 11a6 6 0 0 0 12 0c0-4.5-6-11-6-11Zm-3 11a3 3 0 0 0 3 3" },
+] as const;
+
 function reportCondition(row: Complaint) {
   return row.status === "resolved" ? "good" : row.condition || (row.kind === "complaint" ? "bad" : "unknown");
 }
@@ -73,10 +80,38 @@ export default function CityMap() {
 
   return <main id="main" className="city-map-page">
     <div className="city-map-container">
-      <header className="city-map-heading"><div><span className="eyebrow">{tr("DHAKA · LIVE CITY MAP")}</span><h1>{tr("Dhaka city map")}</h1><p>{tr("Know your road. Help your city.")}</p></div><div className="city-map-heading-actions"><Link className="city-map-all-reports" href="/complaints">{tr("Community reports")} →</Link><Link className="button" href="/complaints/new">{tr("+ Add a report")}</Link></div></header>
-      <div className="city-map-stats">{stats.map(stat => <div key={stat.text}><span className={`city-map-stat-dot ${stat.color}`} aria-hidden="true" /><span>{tr(stat.text)}</span><strong>{ready ? number(stat.value) : "—"}</strong></div>)}</div>
+      <header className="city-map-heading">
+        <div>
+          <span className="eyebrow">{tr("DHAKA · LIVE CITY MAP")}</span>
+          <h1>{tr("Dhaka city map")}</h1>
+          <p>{tr("Know your road. Help your city.")}</p>
+          <div className="city-map-heading-actions">
+            <Link className="button" href="/complaints/new">{tr("+ Add a report")}</Link>
+            <Link className="city-map-all-reports" href="/complaints">{tr("Community reports")} →</Link>
+          </div>
+        </div>
+        <dl className="city-map-stats">
+          {stats.map(stat => <div key={stat.text}>
+            <dt><span className={`city-map-stat-dot ${stat.color}`} aria-hidden="true" />{tr(stat.text)}</dt>
+            <dd><strong>{ready ? number(stat.value) : "—"}</strong></dd>
+          </div>)}
+        </dl>
+      </header>
       <section className="city-map-board" aria-label={tr("Dhaka map workspace")}>
-        <div className="road-mode-bar"><div className="road-mode-tabs" role="group" aria-label={tr("Map layers")}>{[["community", "Community reports", "01"], ["roads", "Road updates", "02"], ["predictions", "Predicted risk", "03"], ["status", "Traffic & water", "04"]].map(([value, title, index]) => <button type="button" key={value} aria-pressed={mode === value} onClick={() => { setMode(value); setPanel(value === "community" ? "reports" : "roads"); }}><span>{index}</span>{tr(title)}</button>)}</div><span className="road-scope">{tr("DHAKA · MAIN ROADS ONLY")}</span></div>
+        <div className="road-mode-bar">
+          <div className="road-mode-tabs" role="group" aria-label={tr("Map layers")}>
+            {mapLayers.map(({ value, title, icon }) => (
+              <button type="button" key={value} aria-pressed={mode === value} onClick={() => {
+                setMode(value);
+                setPanel(value === "community" ? "reports" : "roads");
+              }}>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={icon} /></svg>
+                {tr(title)}
+              </button>
+            ))}
+          </div>
+          <span className="road-scope">{tr("DHAKA · MAIN ROADS ONLY")}</span>
+        </div>
         <div className="city-map-toolbar">
           {predictionMode || statusMode ? <span className="road-layer-label">{tr(statusMode ? (statusHazard === "waterlogging" ? "Waterlogging · three sources" : "Traffic · three sources") : hazard === "waterlogging" ? "Rainwater risk · scenario" : "Traffic risk · scenario")}</span> : <div className="city-map-filters" role="group" aria-label={tr("Filter road conditions")}>{["all", "bad", "good", "unknown"].map(value => <button key={value} type="button" aria-pressed={condition === value} onClick={() => setCondition(value)}>{label(value)}</button>)}</div>}
           <div className="city-map-search"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 5 5" /></svg><input type="search" value={query} maxLength={150} aria-label={tr("Search the map")} placeholder={tr("Search a road, area or report")} onChange={event => setQuery(event.target.value)} /></div>

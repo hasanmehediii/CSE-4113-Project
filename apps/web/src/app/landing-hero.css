@@ -81,12 +81,12 @@ html { scrollbar-gutter: stable; }
   background:
     linear-gradient(var(--hero-grid) 1px, transparent 1px) center top / 56px 56px,
     linear-gradient(90deg, var(--hero-grid) 1px, transparent 1px) center top / 56px 56px,
-    radial-gradient(ellipse at 82% 38%, var(--art), transparent 62%),
-    var(--bg);
+    var(--hero-wash, transparent);
   border-block-end: 1px solid var(--line);
 }
 :root[data-theme=dark] .landing-hero {
   --hero-grid: color-mix(in srgb, var(--blue) 7%, transparent);
+  --hero-wash: radial-gradient(ellipse at 82% 38%, var(--art), transparent 62%);
 }
 
 .landing-hero-inner,
@@ -143,27 +143,23 @@ html { scrollbar-gutter: stable; }
 .hero-map-action svg { color: var(--blue); }
 
 .hero-illustration {
-  position: relative;
-  isolation: isolate;
   justify-self: center;
   width: 100%;
   max-width: 650px;
   min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: clamp(14px, 2vw, 26px);
+  background: var(--surface);
+  box-shadow: 0 16px 36px -18px #183d4770;
 }
-.hero-illustration::before {
-  position: absolute;
-  z-index: -1;
-  inset: -5% 14% 0;
-  border: 1px solid color-mix(in srgb, var(--blue) 14%, transparent);
-  border-radius: 50%;
-  background: radial-gradient(ellipse, color-mix(in srgb, var(--blue) 17%, transparent), transparent 72%);
-  content: "";
+:root[data-theme=dark] .hero-illustration {
+  box-shadow: 0 16px 36px -18px #000b;
 }
 .hero-illustration-image {
   display: block;
   width: 100%;
   height: auto;
-  filter: drop-shadow(0 18px 16px color-mix(in srgb, var(--ink) 15%, transparent));
 }
 
 .hero-shortcuts {

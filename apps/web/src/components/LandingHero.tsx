@@ -26,7 +26,7 @@ const shortcuts = [
 ] as const;
 
 export default function LandingHero() {
-  const { t } = useApp();
+  const { t, theme } = useApp();
 
   return (
     <section className="landing-hero" aria-labelledby="landing-hero-title">
@@ -48,12 +48,13 @@ export default function LandingHero() {
         </div>
         <div className="hero-illustration">
           <Image
-            src="/dubsibhai-hero-3d.webp"
-            alt={t("3D Dhaka streetscape with a rickshaw, a storm drain, and a blue waterlogging map pin.", "ঢাকার রাস্তার ত্রিমাত্রিক দৃশ্য। এতে একটি রিকশা, পানি নিষ্কাশনের নালা ও জলাবদ্ধতা বোঝাতে নীল ম্যাপ পিন আছে।")}
-            width={1536}
-            height={1024}
+            src={`/dhaka-waterlogging-${theme}.webp`}
+            alt={t("A resident photographs a flooded Dhaka street while neighbors watch from a doorway.", "ঢাকার এক বাসিন্দা জলাবদ্ধ রাস্তার ছবি তুলছেন। পাশের বাড়ির দরজা থেকে প্রতিবেশীরা দেখছেন।")}
+            width={1296}
+            height={864}
             sizes="(max-width: 680px) calc(100vw - 32px), (max-width: 820px) 640px, (max-width: 1360px) 48vw, 650px"
-            preload
+            loading="eager"
+            fetchPriority="high"
             className="hero-illustration-image"
           />
         </div>
