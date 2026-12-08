@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import Image from "next/image";
+import { handleHomeAnchorClick } from "@/lib/home-anchor";
 import { useApp } from "./Providers";
 
 export default function Footer() {
@@ -33,7 +34,7 @@ export default function Footer() {
           {groups.map(group => (
             <nav className="footer-links" key={group.title} aria-label={group.title}>
               <h2>{group.title}</h2>
-              {group.links.map(([href, label]) => <Link href={href} key={href}>{label}</Link>)}
+              {group.links.map(([href, label]) => <Link href={href} key={href} onClick={event => handleHomeAnchorClick(event, href)}>{label}</Link>)}
             </nav>
           ))}
           <div className="footer-community">

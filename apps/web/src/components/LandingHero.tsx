@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { handleHomeAnchorClick } from "@/lib/home-anchor";
 import { useApp } from "./Providers";
 
 const shortcuts = [
@@ -40,7 +41,11 @@ export default function LandingHero() {
               {t("Report an issue", "সমস্যা জানান")}
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6" /></svg>
             </Link>
-            <Link className="button secondary hero-map-action" href="/#dhaka-map">
+            <Link
+              className="button secondary hero-map-action"
+              href="/#dhaka-map"
+              onClick={event => handleHomeAnchorClick(event, "/#dhaka-map")}
+            >
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" aria-hidden="true"><path d="m9 4-6 3v14l6-3 6 3 6-3V4l-6 3-6-3Zm0 0v14m6-11v14" /></svg>
               {t("Explore Dhaka map", "ঢাকার মানচিত্র দেখুন")}
             </Link>
@@ -60,7 +65,7 @@ export default function LandingHero() {
       </div>
       <nav className="container hero-shortcuts" aria-label={t("Explore DubsiBhai", "ডুবসিভাই ঘুরে দেখুন")}>
         {shortcuts.map(({ href, title: [title, titleBn], description: [description, descriptionBn], icon }) => (
-          <Link key={href} className="hero-shortcut" href={href}>
+          <Link key={href} className="hero-shortcut" href={href} onClick={event => handleHomeAnchorClick(event, href)}>
             <span className="hero-shortcut-icon" aria-hidden="true">
               <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d={icon} /></svg>
             </span>

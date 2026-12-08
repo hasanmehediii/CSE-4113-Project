@@ -1,5 +1,13 @@
 :root { --site-header-height: 72px; }
 html { scrollbar-gutter: stable; }
+#dhaka-map,
+#how-it-works,
+#mission,
+#community,
+#whats-next,
+#faq {
+  scroll-margin-top: calc(var(--site-header-height) + 16px);
+}
 .site-header {
   position: sticky;
   top: 0;

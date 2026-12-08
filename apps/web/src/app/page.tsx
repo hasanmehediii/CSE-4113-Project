@@ -1,12 +1,21 @@
 "use client";
+import { useEffect } from "react";
 import LandingHero from "@/components/LandingHero";
 import Link from "next/link";
 import { useApp } from "@/components/Providers";
 import DhakaMapPreview from "@/components/map/DhakaMapPreview";
 import LandingCommunity from "@/components/LandingCommunity";
+import { scrollToHomeSection } from "@/lib/home-anchor";
 
 export default function HomePage() {
   const { t, user } = useApp();
+  useEffect(() => {
+    if (!window.location.hash) return;
+    const frame = window.requestAnimationFrame(() => {
+      scrollToHomeSection(window.location.hash);
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, []);
   return <main id="main">
     <LandingHero />
     <DhakaMapPreview />
