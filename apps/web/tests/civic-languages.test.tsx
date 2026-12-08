@@ -18,7 +18,6 @@ let AuthForm: typeof import("../src/components/AuthForm").default;
 let RecoveryPage: typeof import("../src/app/recover/page").default;
 let AccountPage: typeof import("../src/app/account/page").default;
 let changePreference: typeof import("../src/lib/preferences").changePreference;
-let reducedMotion = false;
 let signedIn = true;
 let mapFixtures = false;
 let lineFixtures = false;
@@ -55,7 +54,7 @@ before(async () => {
     cancelAnimationFrame: window.cancelAnimationFrame.bind(window), IS_REACT_ACT_ENVIRONMENT: true,
   });
   Object.defineProperty(globalThis, "navigator", { value: window.navigator, configurable: true });
-  const matchMedia = (query: string) => ({ matches: query === "(prefers-reduced-motion: reduce)" && reducedMotion, media: query, onchange: null, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {}, dispatchEvent() { return false; } });
+  const matchMedia = (query: string) => ({ matches: false, media: query, onchange: null, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {}, dispatchEvent() { return false; } });
   window.matchMedia = matchMedia;
   Object.assign(globalThis, { matchMedia });
   // Leaflet needs a measurable viewport; JSDOM has no CSS layout engine.
@@ -172,7 +171,6 @@ afterEach(async () => {
   adminMutation = null;
   adminError = "";
   emptyAdmin = false;
-  reducedMotion = false;
   signedIn = true;
   mapFixtures = false;
   lineFixtures = false;
@@ -550,71 +548,39 @@ test("empty admin analytics and search results follow the Bangla toggle", async 
   assert.ok(content().includes("এই অনুসন্ধানে এখনো কোনো তথ্য পাওয়া যায়নি।"));
 });
 
-function activeBanner() {
-  return [...document.querySelectorAll<HTMLButtonElement>(".hero-slide-selector")].findIndex(button => button.getAttribute("aria-pressed") === "true");
-}
-
-test("landing hero uses all three supplied images and loops every two seconds", async context => {
-  context.mock.timers.enable({ apis: ["setInterval"] });
+test("landing hero renders the 3D illustration with localized alt text and preserves its action links", async () => {
   await mount(LandingHero);
-  const images = [...document.querySelectorAll<HTMLImageElement>(".hero-banner-image")];
-  assert.equal(images.length, 3);
-  for (let index = 0; index < 3; index++) assert.ok(images[index].src.includes(encodeURIComponent(`/dubsibhai-banner${index + 1}.png`)));
-  assert.equal(activeBanner(), 0);
-  await act(async () => { context.mock.timers.tick(1999); });
-  assert.equal(activeBanner(), 0);
-  await act(async () => { context.mock.timers.tick(1); });
-  assert.equal(activeBanner(), 1);
-  for (const expected of [2, 0, 1, 2, 0]) {
-    await act(async () => { context.mock.timers.tick(2000); });
-    assert.equal(activeBanner(), expected);
-    assert.equal(document.querySelectorAll(".hero-slide.is-active").length, 1);
-  }
+  const illustration = document.querySelector<HTMLImageElement>(".hero-illustration-image");
+  assert.ok(illustration);
+  assert.ok(illustration.src.includes(encodeURIComponent("/dubsibhai-hero-3d.webp")));
+  assert.match(illustration.alt, /Dhaka streetscape/);
   assert.equal(document.querySelector<HTMLAnchorElement>(".hero-primary-action")?.getAttribute("href"), "/complaints/new");
-  assert.equal(document.querySelector<HTMLAnchorElement>(".hero-map-action")?.getAttribute("href"), "/map");
-});
-
-test("hero playback controls pause and resume, with Bangla text preserving the current banner", async context => {
-  context.mock.timers.enable({ apis: ["setInterval"] });
-  await mount(LandingHero);
-  const playback = document.querySelector<HTMLButtonElement>(".hero-playback")!;
-  await act(async () => { playback.click(); });
-  await act(async () => { context.mock.timers.tick(6000); });
-  assert.equal(activeBanner(), 0);
-  await act(async () => { document.querySelectorAll<HTMLButtonElement>(".hero-slide-selector")[2].click(); });
+  assert.equal(document.querySelector<HTMLAnchorElement>(".hero-map-action")?.getAttribute("href"), "/#dhaka-map");
   await toggle();
-  assert.equal(activeBanner(), 2);
   assert.ok(document.querySelector(".landing-hero")?.textContent?.includes("সুন্দর ঢাকা।"));
-  assert.ok(document.querySelector(".hero-photo-caption")?.textContent?.includes("০৩ / ০৩"));
-  assert.equal(playback.getAttribute("aria-label"), "ব্যানার পরিবর্তন চালু করুন");
-  await act(async () => { playback.click(); });
-  await act(async () => { context.mock.timers.tick(2000); });
-  assert.equal(activeBanner(), 0);
-  assert.equal(playback.getAttribute("aria-label"), "ব্যানার পরিবর্তন থামান");
-});
-
-test("reduced motion keeps the background still while allowing manual banner selection", async context => {
-  reducedMotion = true;
-  context.mock.timers.enable({ apis: ["setInterval"] });
-  await mount(LandingHero);
-  await act(async () => { context.mock.timers.tick(10000); });
-  assert.equal(activeBanner(), 0);
-  await act(async () => { document.querySelectorAll<HTMLButtonElement>(".hero-slide-selector")[1].click(); });
-  assert.equal(activeBanner(), 1);
-  await act(async () => { context.mock.timers.tick(4000); });
-  assert.equal(activeBanner(), 1);
+  assert.equal(document.querySelector(".hero-illustration-image"), illustration);
+  assert.match(illustration.alt, /ঢাকার রাস্তার ত্রিমাত্রিক দৃশ্য/);
 });
 
 test("navbar menu, language and theme controls remain functional with keyboard dismissal", async () => {
   await mount(workspace.CommunityPage);
+  const navbar = document.querySelector(".site-header nav")!;
+  assert.equal(document.querySelectorAll("nav").length, 1);
+  assert.equal(navbar.querySelector('.nav-links a[href="/#dhaka-map"]')?.textContent, "Dhaka map");
+  assert.equal(navbar.querySelector('.nav-links a[href="/map"]')?.textContent, "Live map");
+  assert.equal(navbar.querySelector('.nav-links a[href="/community"]')?.textContent, "My contributions");
+  assert.equal(navbar.querySelector('.nav-links a[href="/docs"]')?.textContent, "Docs");
   const menu = document.querySelector<HTMLButtonElement>(".menu-toggle")!;
   const navigation = document.getElementById("mobile-nav")!;
+  assert.ok(navbar.contains(navigation));
+  assert.equal(navigation.querySelector('a[href="/workers/apply"]')?.textContent, "Become a worker");
   assert.equal(navigation.hidden, true);
   await act(async () => { menu.click(); });
   assert.equal(menu.getAttribute("aria-expanded"), "true");
   assert.equal(navigation.hidden, false);
   await toggle();
   assert.ok(navigation.textContent?.includes("ঢাকার মানচিত্র"));
+  assert.equal(navigation.querySelector('a[href="/docs"]')?.textContent, "প্রকল্প পরিচিতি");
   await act(async () => { document.dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "Escape", bubbles: true })); });
   assert.equal(menu.getAttribute("aria-expanded"), "false");
   assert.equal(navigation.hidden, true);
@@ -997,19 +963,21 @@ test("recovery page translates, preserves draft inputs across language switch an
   assert.ok(content().includes("ইনবক্স দেখুন"));
 });
 
-test("account service links translate properly between English and Bangla", async () => {
+test("account service links live in the top navbar and translate in both languages", async () => {
   signedIn = true;
   userRole = "citizen";
   await mount(() => <AccountPage />);
-  assert.ok(content().includes("My reports & points"));
-  assert.ok(content().includes("Community reports"));
-  assert.ok(content().includes("Report an issue"));
-  assert.ok(content().includes("Apply as worker"));
+  assert.equal(document.querySelector("main nav"), null);
+  const navbar = () => document.querySelector(".site-header nav")!.textContent!;
+  assert.ok(navbar().includes("My contributions"));
+  assert.ok(navbar().includes("Community reports"));
+  assert.ok(navbar().includes("Report an issue"));
+  assert.ok(navbar().includes("Become a worker"));
   await toggle();
-  assert.ok(content().includes("আমার অভিযোগ ও পয়েন্ট"));
-  assert.ok(content().includes("কমিউনিটি রিপোর্ট"));
-  assert.ok(content().includes("সমস্যা জানান"));
-  assert.ok(content().includes("সেবাকর্মী আবেদন"));
+  assert.ok(navbar().includes("আমার অবদান"));
+  assert.ok(navbar().includes("এলাকাবাসীর তথ্য"));
+  assert.ok(navbar().includes("সমস্যা জানান"));
+  assert.ok(navbar().includes("সেবাকর্মী হওয়ার আবেদন"));
 });
 
 test("civicValidationMessage formats invalid email address message in English and Bangla (Issue #4)", async () => {

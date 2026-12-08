@@ -379,6 +379,56 @@ test("a report under dislike review says so in both languages", async t => {
   await act(async () => { changePreference("language", "en"); });
 });
 
+test("switching a complaint to Bangla translates its text and lets readers restore the original", async t => {
+  const translations = new Map([
+    [report.title, "বরাদ্দ করা ড্রেনেজ অভিযোগ"],
+    [report.description, "ড্রেন পরিষ্কার করতে হবে।"],
+    [report.address, "ঢাকার প্রধান সড়ক"],
+  ]);
+  t.mock.method(globalThis, "fetch", async (url: RequestInfo | URL) => {
+    const path = new URL(String(url)).pathname;
+    if (path.endsWith("/auth/me")) return new Response("{}", { status: 401 });
+    return new Response(JSON.stringify(report));
+  });
+  Object.defineProperty(window, "Translator", {
+    configurable: true,
+    value: {
+      availability: async () => "available",
+      create: async ({ sourceLanguage, targetLanguage }: { sourceLanguage: string; targetLanguage: string }) => {
+        assert.equal(sourceLanguage, "en");
+        assert.equal(targetLanguage, "bn");
+        return { translate: async (text: string) => translations.get(text)!, destroy() {} };
+      },
+    },
+  });
+  t.after(() => { Reflect.deleteProperty(window, "Translator"); });
+  const { Providers } = await import("../src/components/Providers");
+  const { default: ComplaintDetail } = await import("../src/components/ComplaintDetail");
+  const { changePreference } = await import("../src/lib/preferences");
+  await renderNode(<Providers><ComplaintDetail id="assigned"/></Providers>);
+  const heading = document.querySelector("main h1 span")!;
+  assert.equal(heading.textContent, report.title);
+  assert.equal(heading.getAttribute("lang"), "en");
+
+  await act(async () => { changePreference("language", "bn"); });
+  assert.equal(heading.textContent, translations.get(report.title));
+  assert.equal(heading.getAttribute("lang"), "bn");
+  assert.ok(content()?.includes(translations.get(report.description)!));
+  assert.ok(content()?.includes(translations.get(report.address)!));
+  assert.ok(content()?.includes("এরপর কী হবে?"));
+
+  const original = [...document.querySelectorAll("button")].find(button => button.textContent === "মূল লেখা দেখুন")!;
+  await act(async () => { original.click(); });
+  assert.equal(heading.textContent, report.title);
+  assert.ok(content()?.includes("এরপর কী হবে?"));
+  await act(async () => { original.click(); });
+  assert.equal(heading.textContent, translations.get(report.title));
+
+  await act(async () => { changePreference("language", "en"); });
+  assert.equal(heading.textContent, report.title);
+  assert.ok(content()?.includes("What happens next?"));
+});
+
 test("approved workers can confirm but not dislike a report, and verified reports show it", async t => {
   const sent: unknown[] = [];
   t.mock.method(globalThis, "fetch", async (url: RequestInfo | URL, init?: RequestInit) => {
