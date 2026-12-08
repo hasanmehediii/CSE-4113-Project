@@ -98,9 +98,18 @@ test("citizen report → mayor assignment → worker completion → citizen veri
     await expect(mayor.getByRole("heading", { name: "Reassign work" })).toBeVisible();
   });
 
-  await test.step("worker submits completed work", async () => {
+  await test.step("worker opens assignment notification and submits completed work", async () => {
     const worker = await signIn(browser, "worker");
-    await worker.goto(reportPath);
+    await worker.locator(".nav-notifications").click();
+    await worker.waitForURL("**/notifications");
+    const assignmentCard = worker.locator(".notification-card", { hasText: "A complaint has been assigned to you." }).first();
+    await expect(assignmentCard).toBeVisible();
+    await assignmentCard.getByRole("button", { name: "Mark as read" }).click();
+    await expect(assignmentCard.getByText("Read", { exact: true })).toBeVisible();
+    await worker.reload();
+    await expect(worker.locator(".notification-card", { hasText: "A complaint has been assigned to you." }).first().getByText("Read", { exact: true })).toBeVisible();
+    await worker.locator(".notification-card", { hasText: "A complaint has been assigned to you." }).first().getByRole("link", { name: "View report" }).click();
+    await worker.waitForURL(`**${reportPath}`);
     await worker.locator('textarea[name="comment"]').first().fill("Synthetic browser smoke test: drain cleared and the water has gone.");
     await worker.getByRole("button", { name: "Submit for community confirmation" }).click();
     await expect(worker.getByText("Saved. The report has been updated.")).toBeVisible();
@@ -108,10 +117,23 @@ test("citizen report → mayor assignment → worker completion → citizen veri
     await expect(worker.getByText("0/5 community approvals")).toBeVisible();
   });
 
-  await test.step("five citizens confirm the work", async () => {
+  await test.step("reporter opens completion notification and five citizens confirm the work", async () => {
+    await reporter.locator(".nav-notifications").click();
+    await reporter.waitForURL("**/notifications");
+    const completionCard = reporter.locator(".notification-card", { hasText: "Work has been completed on your reported issue and is awaiting community review." }).first();
+    await expect(completionCard).toBeVisible();
+    await completionCard.getByRole("button", { name: "Mark as read" }).click();
+    await expect(completionCard.getByText("Read", { exact: true })).toBeVisible();
+    await reporter.reload();
+    await expect(reporter.locator(".notification-card", { hasText: "Work has been completed on your reported issue and is awaiting community review." }).first().getByText("Read", { exact: true })).toBeVisible();
+    await reporter.locator(".notification-card", { hasText: "Work has been completed on your reported issue and is awaiting community review." }).first().getByRole("link", { name: "View report" }).click();
+    await reporter.waitForURL(`**${reportPath}`);
+
     // The reporter keeps the session from the first step; each account signs in once per run.
     const voters: Page[] = [reporter];
     for (const key of ["verifier1", "verifier2", "verifier3", "verifier4"] as const) voters.push(await signIn(browser, key));
+    await voters[1].goto("/notifications");
+    await expect(voters[1].getByText("No notifications yet.")).toBeVisible();
     for (const [index, voter] of voters.entries()) {
       await voter.goto(reportPath);
       await voter.getByRole("button", { name: "I confirm this work" }).click();

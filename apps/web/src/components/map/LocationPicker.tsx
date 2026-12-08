@@ -110,6 +110,7 @@ export default function LocationPicker({ value, onChange, onError, disabled = fa
       const control = map.getContainer().querySelector<HTMLAnchorElement>(selector);
       if (control) { control.title = title; control.setAttribute("aria-label", title); }
     }
+    marker.current?.getElement()?.setAttribute("aria-label", tr("Selected report location. Drag to adjust."));
   }, [map, language, tr]);
 
   function chooseCentre() {

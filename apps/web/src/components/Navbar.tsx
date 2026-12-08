@@ -3,16 +3,19 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { civicText } from "@/lib/civic-i18n";
+import { civicNumber, civicText } from "@/lib/civic-i18n";
 import { useApp } from "./Providers";
 
 export default function Navbar() {
-  const { t, language, setLanguage, theme, setTheme, user } = useApp();
+  const { t, language, setLanguage, theme, setTheme, user, unreadNotifications, refreshNotifications } = useApp();
   const [open, setOpen] = useState(false);
   const navigation = useRef<HTMLElement>(null);
   const menuButton = useRef<HTMLButtonElement>(null);
   const accountHref = user ? "/account" : "/login";
   const accountText = user ? t("My account", "আমার অ্যাকাউন্ট") : t("Sign in", "লগইন");
+  const inboxLabel = unreadNotifications > 0
+    ? t(`Notifications, ${unreadNotifications} unread`, `বিজ্ঞপ্তি, ${civicNumber(unreadNotifications, "bn")}টি অপঠিত`)
+    : t("Notifications", "বিজ্ঞপ্তি");
   const links = [
     { href: "/#dhaka-map", text: t("Dhaka map", "ঢাকার মানচিত্র") },
     { href: "/map", text: civicText("Live map", language) },
@@ -29,6 +32,12 @@ export default function Navbar() {
     { href: "/#mission", text: t("Our mission", "আমাদের লক্ষ্য") },
     { href: "/#faq", text: t("FAQs", "জিজ্ঞাসা") },
   ];
+
+  const userId = user?.id ?? null;
+  useEffect(() => {
+    if (!userId) return;
+    void refreshNotifications();
+  }, [userId, refreshNotifications]);
 
   useEffect(() => {
     if (!open) return;
@@ -67,6 +76,10 @@ export default function Navbar() {
               {theme === "light" ? <path d="M21 13a8.5 8.5 0 0 1-10-10 9 9 0 1 0 10 10Z" /> : <><circle cx="12" cy="12" r="4" /><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5" /></>}
             </svg>
           </button>
+          {user && <Link className="nav-notifications" href="/notifications" aria-label={inboxLabel} onClick={() => setOpen(false)}>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" /><path d="M13.73 21a2 2 0 0 1-3.46 0" /></svg>
+            {unreadNotifications > 0 && <span className="nav-badge" aria-hidden="true">{civicNumber(unreadNotifications, language)}</span>}
+          </Link>}
           <Link className="button small nav-login" href={accountHref} onClick={() => setOpen(false)}>{accountText}<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="M4 12h15m-6-6 6 6-6 6" /></svg></Link>
           <button ref={menuButton} type="button" className="menu-toggle" aria-expanded={open} aria-controls="mobile-nav" aria-label={open ? t("Close menu", "মেনু বন্ধ করুন") : t("Open menu", "মেনু খুলুন")} onClick={() => setOpen(previous => !previous)}>
             <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true">{open ? <path d="m6 6 12 12M6 18 18 6" /> : <path d="M4 6h16M4 12h16M4 18h16" />}</svg>
@@ -75,6 +88,7 @@ export default function Navbar() {
         <div className="mobile-nav" id="mobile-nav" hidden={!open}>
           <div className="header-menu-primary">
             {links.map(link => <Link key={link.href} href={link.href} onClick={() => setOpen(false)}>{link.text}</Link>)}
+            {user && <Link href="/notifications" onClick={() => setOpen(false)}>{t("Notifications", "বিজ্ঞপ্তি")}{unreadNotifications > 0 ? ` (${civicNumber(unreadNotifications, language)})` : ""}</Link>}
           </div>
           {menuLinks.map(link => <Link key={link.href} href={link.href} onClick={() => setOpen(false)}>{link.text}</Link>)}
           <Link className="header-menu-account" href={accountHref} onClick={() => setOpen(false)}>{accountText}</Link>
