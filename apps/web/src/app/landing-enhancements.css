@@ -16,7 +16,11 @@
   --gradient-end: #c1b3f2;
 }
 html body {
-  background: radial-gradient(ellipse at 0% 0%, var(--wash-transparent-start), transparent 48%), radial-gradient(ellipse at 100% 12%, var(--wash-transparent-end), transparent 50%), var(--bg);
+  min-height: 100svh;
+  background:
+    radial-gradient(ellipse at 95% 18%, #a9e9d7, transparent 52%) fixed,
+    radial-gradient(ellipse at 48% 88%, #c3e2fb, transparent 56%) fixed,
+    linear-gradient(115deg, #fffaf0, #f3fbff 48%, #daeff7) fixed;
 }
 html[data-theme="dark"] body { background: var(--bg); }
 html .hero-art, html .mission-visual, html .join-banner {
@@ -212,6 +216,7 @@ html[data-theme="dark"] .auth-story em { color: var(--blue); }
 
 /* A narrower, shorter footer with the same useful destinations. */
 html .site-footer { background: linear-gradient(110deg, var(--wash-transparent-start), var(--wash-transparent-end)), var(--surface); }
+:root:not([data-theme="dark"]) .site-footer { background: #ffffff50; }
 html .site-footer > .container { max-width: 1040px; }
 html .footer-main { gap: 24px; padding-block: 32px 26px; }
 html .footer-identity p { margin: 8px 0 12px; font-size: 12px; }

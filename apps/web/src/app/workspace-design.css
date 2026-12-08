@@ -1,23 +1,38 @@
 /* The map uses fixed control slots and the same line heights in both languages. */
-.city-map-page { background: var(--bg); min-height: calc(100svh - var(--site-header-height)); padding: 26px 0 48px; }
-.city-map-container { width: min(1440px, calc(100% - 64px)); margin-inline: auto; }
-.city-map-heading { display: flex; align-items: center; justify-content: space-between; gap: 24px; margin-bottom: 20px; }
-.city-map-heading > div:first-child { min-width: 0; }
-.city-map-heading .eyebrow { font-size: 10px; line-height: 18px; letter-spacing: .08em; }
-.city-map-heading h1 { margin: 5px 0; font-size: 30px; font-weight: 650; line-height: 42px; letter-spacing: -.035em; }
-.city-map-heading p { margin: 0; min-height: 24px; font-size: 13px; line-height: 24px; }
-.city-map-heading-actions { display: flex; align-items: center; gap: 20px; flex-shrink: 0; }
-.city-map-heading-actions .button { width: 164px; height: 42px; padding: 10px 14px; border-radius: 7px; font-size: 13px; line-height: 20px; white-space: nowrap; }
-.city-map-all-reports { width: 170px; font-size: 12px; line-height: 20px; text-align: right; white-space: nowrap; }
-.city-map-all-reports:hover { color: var(--blue); }
-.city-map-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border: 1px solid var(--line); border-radius: 10px; background: var(--surface); margin-bottom: 18px; }
-.city-map-stats > div { display: flex; align-items: center; gap: 10px; min-width: 0; min-height: 58px; padding: 12px 22px; border-right: 1px solid var(--line); }
-.city-map-stats > div:last-child { border: 0; }
-.city-map-stats > div > span:nth-child(2) { color: var(--muted); font-size: 12px; line-height: 20px; }
-.city-map-stats strong { margin-left: auto; font-size: 22px; line-height: 30px; font-weight: 650; font-variant-numeric: tabular-nums; }
-.city-map-stat-dot { width: 7px; height: 7px; flex-shrink: 0; border-radius: 50%; background: var(--blue); }
-.city-map-stat-dot.bad { background: var(--danger, #c03938); }.city-map-stat-dot.good { background: var(--green); }
-.city-map-board { --city-map-height: clamp(440px, calc(100svh - 290px), 760px); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--surface); box-shadow: 0 8px 30px #173d5406; }
+.city-map-page { min-height: calc(100svh - var(--site-header-height)); padding: 20px 0 48px; }
+.city-map-container { width: min(1400px, calc(100% - 64px)); margin-inline: auto; }
+.city-map-heading {
+  display: grid;
+  grid-template-columns: 1fr minmax(340px, .95fr);
+  align-items: center;
+  gap: clamp(24px, 5vw, 80px);
+  padding: clamp(22px, 2.6vw, 38px);
+  margin-bottom: 18px;
+  border-radius: 22px;
+  color: #f4fffc;
+  background:
+    linear-gradient(#adf8de0d 1px, transparent 1px) center / 36px 36px,
+    linear-gradient(90deg, #adf8de0d 1px, transparent 1px) center / 36px 36px,
+    linear-gradient(115deg, #10354b, #104a53 62%, #18645e);
+}
+.city-map-heading .eyebrow { color: #a2eddb; font-size: 10px; letter-spacing: .12em; }
+.city-map-heading h1 { margin: 6px 0; font-size: clamp(30px, 3vw, 46px); font-weight: 700; line-height: 1.12; }
+.city-map-heading p { margin: 0; color: #d6e8ea; font-size: 14px; line-height: 1.5; }
+.city-map-heading-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 14px 20px; margin-top: 16px; }
+.city-map-heading-actions .button { background: #bcf4df; color: #123d39; border-radius: 999px; padding: 9px 16px; font-size: 13px; }
+.city-map-heading-actions .button:hover { background: #d9ffef; }
+.city-map-all-reports { color: #effdfa; font-size: 13px; }
+.city-map-all-reports:hover { text-decoration: underline; }
+.city-map-heading a:focus-visible { outline-color: #fff; }
+.city-map-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 0; }
+.city-map-stats > div { padding: 12px 16px; border: 1px solid #caffed30; border-radius: 12px; background: #082f3d80; }
+.city-map-stats dt { display: flex; align-items: center; gap: 8px; color: #d4e9e9; font-size: 12px; line-height: 1.4; }
+.city-map-stats dd { margin: 3px 0 0; }
+.city-map-stats strong { font-size: 25px; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.city-map-stat-dot { width: 7px; height: 7px; flex: none; border-radius: 50%; background: #8ccfff; }
+.city-map-stat-dot.bad { background: #ffaf8a; }
+.city-map-stat-dot.good { background: #82e6bc; }
+.city-map-board { border: 1px solid var(--line); border-radius: 18px; overflow: hidden; background: var(--surface); box-shadow: var(--shadow); }
 .city-map-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 24px; padding: 14px 18px; border-bottom: 1px solid var(--line); }
 .city-map-filters { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; width: 364px; flex-shrink: 0; padding: 3px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
 .city-map-filters button { min-width: 0; height: 34px; padding: 6px; border: 0; border-radius: 5px; background: transparent; color: var(--muted); font: 500 12px/20px Arial, "Nirmala UI", sans-serif; white-space: nowrap; }
@@ -61,10 +76,11 @@
 .city-map-board-footer { display: flex; justify-content: space-between; align-items: center; gap: 16px; min-height: 46px; padding: 12px 18px; border-top: 1px solid var(--line); }
 .city-map-board-footer .map-legend { display: grid; grid-template-columns: repeat(3, 85px); font-size: 11px; line-height: 20px; gap: 6px; }.city-map-board-footer > a { font-size: 11px; line-height: 20px; color: var(--blue); }
 .city-map-feedback:empty { display: none; }.city-map-feedback .alert { margin: 0; padding: 14px 18px; border: 0; border-radius: 0; font-size: 12px; }
+.city-map-feedback button { margin-inline-start: 8px; padding: 2px 8px; border: 1px solid currentColor; border-radius: 5px; background: transparent; font: inherit; }
 .city-map-loading { padding: 8px 20px; font-size: 12px; }
 
 /* Shared account layout: real city imagery, quiet surfaces and compact forms. */
-.account-access-page { background: var(--bg); min-height: calc(100svh - var(--site-header-height)); padding: 36px 0 64px; }
+.account-access-page { min-height: calc(100svh - var(--site-header-height)); padding: 36px 0 64px; }
 .account-access-layout { max-width: 1040px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: 24px; align-items: start; }
 .account-access-layout.is-registration { max-width: 1200px; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); }
 .account-access-story { position: sticky; top: calc(var(--site-header-height) + 24px); min-height: 560px; height: min(680px, calc(100svh - var(--site-header-height) - 72px)); overflow: hidden; border-radius: 14px; isolation: isolate; background: #142936; color: #fff; }
@@ -115,8 +131,7 @@
 .account-access-panel .registration-submit { flex-direction: column; align-items: stretch; gap: 14px; padding-top: 20px; }.account-access-panel .registration-submit p { max-width: none; font-size: 11px; line-height: 20px; }
 .account-access-panel .registration-submit .button { width: 100%; justify-content: center; }.account-access-panel .registration-card .google-signin { max-width: none; }
 @media (max-width: 1100px) {
-  .city-map-heading-actions { gap: 12px; }.city-map-all-reports { display: none; }
-  .city-map-workspace { grid-template-columns: minmax(0, 1fr) 300px; }.city-map-stats > div { padding: 12px 15px; gap: 8px; }
+  .city-map-workspace { grid-template-columns: minmax(0, 1fr) 300px; }
   .city-map-panel-heading { padding-inline: 16px; gap: 7px; }.city-map-panel-heading h2 { font-size: 15px; }.city-map-panel-heading > span:last-child { font-size: 9px; }
   .account-access-panel { padding: 26px; }.account-access-story-content { padding: 28px; }
 }
@@ -128,10 +143,11 @@
 }
 @media (max-width: 680px) {
   .city-map-page { padding-block: 22px 36px; }.city-map-container { width: calc(100% - 28px); }
-  .city-map-heading { align-items: flex-start; gap: 14px; margin-bottom: 16px; }.city-map-heading h1 { font-size: 24px; line-height: 36px; }.city-map-heading p { min-height: 44px; font-size: 12px; line-height: 22px; }
-  .city-map-heading-actions { padding-top: 23px; }.city-map-heading-actions .button { width: 126px; padding: 8px; font-size: 11px; height: 38px; }
-  .city-map-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }.city-map-stats > div { min-height: 50px; padding: 9px 12px; }.city-map-stats > div:nth-child(2) { border-right: 0; }.city-map-stats > div:nth-child(-n+2) { border-bottom: 1px solid var(--line); }
-  .city-map-stats > div { height: 62px; }.city-map-stats > div > span:nth-child(2) { font-size: 10px; line-height: 18px; }.city-map-stats strong { font-size: 19px; line-height: 28px; }
+  .city-map-heading { grid-template-columns: 1fr; gap: 18px; padding: 20px; border-radius: 16px; }
+  .city-map-stats > div { display: flex; justify-content: space-between; align-items: center; gap: 6px; padding: 8px 10px; }
+  .city-map-stats dt { font-size: 11px; }
+  .city-map-stats dd { margin: 0; }
+  .city-map-stats strong { font-size: 18px; }
   .city-map-toolbar { flex-direction: column; align-items: stretch; gap: 12px; padding: 12px; }.city-map-filters, .city-map-search { width: 100%; }
   .city-map-board-footer { flex-direction: column; align-items: flex-start; padding: 12px 14px; gap: 10px; }.city-map-board-footer .map-legend { grid-template-columns: repeat(3, 75px); font-size: 10px; }
   .account-access-page { padding-block: 22px 40px; }.account-access-layout { width: calc(100% - 28px); }.account-access-panel { padding: 24px 20px; border-radius: 10px; }
@@ -140,7 +156,6 @@
   .account-access-panel .auth-form input, .account-access-panel .registration-grid input, .account-access-panel .registration-grid select { font-size: 16px; }
 }
 @media (max-width: 480px) {
-  .city-map-heading { display: block; }.city-map-heading-actions { padding-top: 12px; }.city-map-heading-actions .button { width: 100%; }.city-map-heading p { min-height: 22px; }
   .account-access-panel .registration-grid { grid-template-columns: minmax(0, 1fr); }.account-access-panel .registration-role-options { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   .account-access-panel .registration-role-options > label { padding: 12px 10px; gap: 7px; }.account-access-panel .registration-role-options small { min-height: 100px; font-size: 10px; line-height: 20px; }
 }
