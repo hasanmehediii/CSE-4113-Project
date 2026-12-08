@@ -99,6 +99,10 @@
   text-underline-offset: .22em;
 }
 
+.content > section {
+  scroll-margin-top: calc(var(--site-header-height) + 16px);
+}
+
 .content > section + section {
   border-block-start: 1px solid var(--line);
   margin-block-start: 2.5rem;
