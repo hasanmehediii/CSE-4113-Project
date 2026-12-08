@@ -346,6 +346,21 @@ export const civicTranslations: Record<string, string> = {
   "Request recovery email": "অ্যাকাউন্ট উদ্ধারের ইমেইল পাঠান",
   "Use ordinary email password reset": "সাধারণ ইমেইল পাসওয়ার্ড পরিবর্তন ব্যবহার করুন",
   "You have not submitted any reports yet.": "আপনি এখনো কোনো অভিযোগ বা তথ্য জমা দেননি।",
+  "Notifications": "বিজ্ঞপ্তি",
+  "Updates on work assignments and completed reports.": "কাজের দায়িত্ব এবং সম্পন্ন হওয়া প্রতিবেদনের হালনাগাদ তথ্য।",
+  "Unread": "অপঠিত",
+  "Read": "পঠিত",
+  "Mark as read": "পঠিত হিসেবে চিহ্নিত করুন",
+  "Marking…": "চিহ্নিত হচ্ছে…",
+  "No notifications yet.": "এখনো কোনো বিজ্ঞপ্তি নেই।",
+  "Unread notifications": "অপঠিত বিজ্ঞপ্তি",
+  "Total notifications": "মোট বিজ্ঞপ্তি",
+  "Could not load notifications.": "বিজ্ঞপ্তি লোড করা যায়নি।",
+  "Could not mark notification as read.": "বিজ্ঞপ্তিটি পঠিত হিসেবে চিহ্নিত করা যায়নি।",
+  "A complaint has been assigned to you.": "আপনাকে একটি অভিযোগের দায়িত্ব দেওয়া হয়েছে।",
+  "A complaint has been reassigned to you.": "একটি অভিযোগের দায়িত্ব পরিবর্তন করে আপনাকে দেওয়া হয়েছে।",
+  "A complaint assigned to you has been reassigned to another worker.": "আপনার দায়িত্বে থাকা একটি অভিযোগ অন্য সেবাকর্মীকে দেওয়া হয়েছে।",
+  "Work has been completed on your reported issue and is awaiting community review.": "আপনার জানানো সমস্যার কাজ সম্পন্ন হয়েছে এবং কমিউনিটি যাচাইয়ের অপেক্ষায় আছে।",
 };
 
 export function civicValidationMessage(
