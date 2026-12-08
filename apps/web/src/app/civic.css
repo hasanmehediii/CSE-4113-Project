@@ -10,3 +10,8 @@
 :root[data-theme=dark] .civic-badge.good,
 :root[data-theme=dark] .civic-badge.resolved { background: var(--success-surface); color: var(--green); }
 :root[data-theme=dark] .civic-badge.unknown { background: var(--soft); color: var(--muted); }
+.notifications-list { display: grid; gap: 16px; }
+.notification-card { margin-bottom: 0; display: grid; gap: 12px; }
+.notification-card.unread { border-color: var(--blue); }
+.notification-message { margin: 0; color: var(--ink); font-size: 1rem; font-weight: 500; }
+.notification-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }

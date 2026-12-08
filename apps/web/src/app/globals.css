@@ -256,7 +256,7 @@ em {
   background:var(--ink);
   color:var(--bg)
 }
-.theme-toggle,.menu-toggle {
+.theme-toggle,.menu-toggle,.nav-notifications {
   width:34px;
   height:34px;
   border:1px solid var(--line);
@@ -264,7 +264,23 @@ em {
   background:transparent;
   font-size:22px;
   display:grid;
-  place-items:center
+  place-items:center;
+  position:relative
+}
+.nav-badge {
+  position:absolute;
+  top:-5px;
+  right:-5px;
+  min-width:18px;
+  height:18px;
+  padding:0 5px;
+  border-radius:999px;
+  background:var(--blue);
+  color:var(--button-ink);
+  font-size:10px;
+  font-weight:700;
+  line-height:18px;
+  text-align:center
 }
 .menu-toggle {
   display:none
@@ -1136,7 +1152,7 @@ html[lang=bn] .hero h1 {
   .brand {
     font-size:17px
   }
-  .theme-toggle,.menu-toggle {
+  .theme-toggle,.menu-toggle,.nav-notifications {
     height:32px;
     width:32px
   }
