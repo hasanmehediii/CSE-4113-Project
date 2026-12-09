@@ -118,7 +118,7 @@ export default function ProjectDocs() {
               ))}
             </dl>
             <p className={styles.callout}>
-              {t("The road catalog contains 14 main corridors. Their overlays cover 80 of the road-risk dataset’s 210 directed segments.", "রাস্তার তালিকায় ১৪টি প্রধান করিডর রয়েছে। মানচিত্রে সেগুলো রাস্তার ঝুঁকির ডেটাসেটের ২১০টি দিকভিত্তিক অংশের মধ্যে ৮০টিকে অন্তর্ভুক্ত করে।")}
+              {t("The road catalog contains 16 main corridors. Their overlays cover 92 of the road-risk dataset’s 210 directed segments.", "রাস্তার তালিকায় ১৬টি প্রধান করিডর রয়েছে। মানচিত্রে সেগুলো রাস্তার ঝুঁকির ডেটাসেটের ২১০টি দিকভিত্তিক অংশের মধ্যে ৯২টিকে অন্তর্ভুক্ত করে।")}
             </p>
           </section>
 
