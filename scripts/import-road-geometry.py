@@ -91,8 +91,10 @@ def main():
         snapshot = json.loads(args.overpass_json.read_text(encoding="utf-8"))
         elements = snapshot["elements"]
         retrieved_at = args.retrieved_at or snapshot.get("retrieved_at") or datetime.now(UTC).isoformat()
+        # Ways added in a later download carry their own retrieval time.
         ways = [{"id": w["id"], "tags": w["tags"],
-                 "points": [[n["lat"], n["lon"]] for n in w["geometry"]]}
+                 "points": [[n["lat"], n["lon"]] for n in w["geometry"]],
+                 "retrieved_at": w.get("retrieved_at")}
                 for w in elements if w.get("tags", {}).get("highway") in ALLOWED]
     catalog_path = ROOT / "packages/data/dhaka-main-roads.json"
     catalog = json.loads(catalog_path.read_text(encoding="utf-8"))
@@ -100,7 +102,7 @@ def main():
     for road in catalog:
         selection = selections[road["id"]]
         names = {n.casefold() for n in selection["names"]}
-        paths, ids = [], []
+        paths, ids, times = [], [], set()
         for way in sorted(ways, key=lambda w: w["id"]):
             tags = way["tags"]
             if not any(tags.get(key, "").casefold() in names for key in ("name", "name:en")):
@@ -109,12 +111,13 @@ def main():
             if parts:
                 paths.extend(parts)
                 ids.append(way["id"])
+                times.add(way.get("retrieved_at") or retrieved_at)
         if not paths:
             raise ValueError(f"No OSM geometry for {road['id']}; catalog was not written")
         longest = max(paths, key=path_length)
         road.update(paths=paths, path=longest, center=longest[len(longest) // 2],
                     geometry_source="openstreetmap", osm_way_ids=ids,
-                    geometry_retrieved_at=retrieved_at)
+                    geometry_retrieved_at=max(times))
         for key in ("from", "to"):
             if key in selection:
                 road[key] = selection[key]
