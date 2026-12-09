@@ -15,6 +15,8 @@
     "dhaka-satmasjid": ["DHK073A", "DHK073B", "DHK074A", "DHK074B", "DHK075A", "DHK075B", "DHK076A", "DHK076B"],
     "dhaka-gulshan": ["DHK021A", "DHK021B"],
     "dhaka-vip": ["DHK090A", "DHK090B", "DHK091A", "DHK091B", "DHK092A", "DHK092B"],
-    "dhaka-shahbagh": ["DHK087A", "DHK087B"]
+    "dhaka-shahbagh": ["DHK087A", "DHK087B"],
+    "dhaka-green-road": ["DHK067A", "DHK067B", "DHK068A", "DHK068B", "DHK069A", "DHK069B"],
+    "dhaka-panthapath": ["DHK063A", "DHK063B", "DHK064A", "DHK064B", "DHK065A", "DHK065B"]
   }
 }

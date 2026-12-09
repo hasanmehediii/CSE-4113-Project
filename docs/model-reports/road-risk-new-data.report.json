@@ -1,5 +1,5 @@
 {
-  "model_version": "road-risk-bilingual-v2-0a8c3fd5bb5a",
+  "model_version": "road-risk-bilingual-v2-9b96ca3928b4",
   "data_source": "synthetic",
   "dataset": "packages/new-data",
   "dataset_hashes": {
@@ -7,12 +7,12 @@
     "dhaka_directed_road_segments_bilingual.csv": "05af5fe54c0a95ce558f08afd586cd3afd8350b417b4a8d0110f9db2bbe3f9d5",
     "dhaka_major_road_nodes_bilingual.csv": "33702386f48328b6e8af8c8f0011faaa33ae3d1d24836cf647e677bfb24a34d4"
   },
-  "mapping_sha256": "6ecdf794239905d9cbc5c35879c8c5251d48f28b05c6d4ccc2dd5a604978dd1b",
+  "mapping_sha256": "f12165ae0cd9ae4ee90ef023c4f726b8ee054229241d2e3e418a16a3109048dd",
   "training_code_sha256": "e13ddbe85bb83320e5892cca57650bef7d2f7a2b07ce89f0a8a523b1ee0c3704",
   "rows": 20790,
   "segments": 210,
-  "map_roads": 14,
-  "mapped_segments": 80,
+  "map_roads": 16,
+  "mapped_segments": 92,
   "split_counts": {
     "train": 7560,
     "validation": 7560,
@@ -3061,6 +3061,6 @@
   "aggregation": "maximum_segment_probability",
   "mapping_basis": "Conceptual endpoint/corridor matches to packages/new-data. Both simulated directions are included. These are not verified navigation links.",
   "scikit_learn_version": "1.9.1",
-  "trained_at": "2026-11-21T23:46:33.824207+06:00",
+  "trained_at": "2026-12-10T00:26:17.790734+06:00",
   "limitations": "Synthetic simulator data with only 99 shared scenarios. Sparse hour and rain coverage. No real-world accuracy established. Uncalibrated probabilities; a corridor displays its highest segment probability, not a probability of the entire corridor being closed."
 }

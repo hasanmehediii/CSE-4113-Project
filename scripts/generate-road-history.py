@@ -81,7 +81,10 @@ def rain_hours(rng: random.Random, day: date) -> list[float]:
 
 
 def simulate(roads: list[dict]):
+    # City rain and each road draw from separate seeded streams, so adding or reordering
+    # catalog roads never changes another road's simulated history.
     rng = random.Random(SEED)
+    road_rng = {road["id"]: random.Random(f"{SEED}:{road['id']}") for road in roads}
     counts = {road["id"]: {hazard: {} for hazard in ("traffic", "waterlogging")} for road in roads}
     samples: dict[tuple, int] = {}
     water = {road["id"]: 0.0 for road in roads}
@@ -99,10 +102,11 @@ def simulate(roads: list[dict]):
                 flood, busy = road["flood_factor"], road["traffic_factor"]
                 # Standing water builds with rain, more on flood-prone roads, and drains each hour.
                 water[road["id"]] = water[road["id"]] * (0.35 + 0.4 * flood) + rain[hour] * (0.4 + flood)
-                waterlogged = water[road["id"]] > 9 + rng.gauss(0, 1.5)
+                own = road_rng[road["id"]]
+                waterlogged = water[road["id"]] > 9 + own.gauss(0, 1.5)
                 chance = base_traffic(hour, key[1]) * (0.55 + 0.5 * busy)
                 chance += (0.18 if rain[hour] > 2 else 0) + (0.22 if waterlogged else 0)
-                jammed = rng.random() < min(0.97, chance)
+                jammed = own.random() < min(0.97, chance)
                 for hazard, happened in (("traffic", jammed), ("waterlogging", waterlogged)):
                     bucket = counts[road["id"]][hazard]
                     for key in (base + ("any",), base + (band,)):

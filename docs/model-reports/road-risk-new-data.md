@@ -1,6 +1,6 @@
 # Road-risk training result: supplied bilingual dataset
 
-Model: `road-risk-bilingual-v2-af9b3f52f1d5`. Trained: 2026-10-30T15:43:01.166996+06:00.
+Model: `road-risk-bilingual-v2-9b96ca3928b4`. Trained: 2026-12-10T00:26:17.790734+06:00.
 
 Used the CSVs in `packages/new-data`, preserving the supplied chronological partitions:
 7,560 training rows (2024), 7,560 validation rows (2025), and 5,670 test rows (January–September 2026).
@@ -8,8 +8,8 @@ Model/threshold selection uses validation data. The final model fits 15,120 trai
 rows; the 2026 test rows are excluded from fitting. These are development holdout results,
 not an independently blinded or real-world validation.
 
-The data contains 210 directed segments and only 99 shared time scenarios. The existing map's
-14 corridors are explicitly mapped to 82 of these segments; inference displays the maximum
+The data contains 210 directed segments and only 99 shared time scenarios. The map's
+16 corridors are explicitly mapped to 92 of these segments; inference displays the maximum
 segment probability for each hazard. Other segments are training coverage, not new map geometry.
 
 ## Held-out segment results

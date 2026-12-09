@@ -88,9 +88,9 @@ segment IDs are not used as numeric shortcuts.
 
 ## Mapping the dataset back to the map
 
-`packages/data/dhaka-road-segment-mapping.json` explicitly connects the existing 14 map
-corridors to 80 covered directed segments. The model is trained across all 210 segments;
-the remaining 130 currently have no map overlay. The supplied junction file has no
+`packages/data/dhaka-road-segment-mapping.json` explicitly connects the 16 map
+corridors to 92 covered directed segments. The model is trained across all 210 segments;
+the remaining 118 currently have no map overlay. The supplied junction file has no
 coordinates, so no new geographic positions are invented.
 
 Inference evaluates the mapped dataset segment profiles and shows the **highest segment

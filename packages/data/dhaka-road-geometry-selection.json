@@ -12,5 +12,7 @@
   "dhaka-satmasjid": {"names": ["Satmasjid Road"], "bbox": [23.7383, 90.360, 23.758, 90.377]},
   "dhaka-gulshan": {"names": ["Gulshan Ave", "Gulshan Avenue"], "bbox": [23.7799, 90.413, 23.79495, 90.418]},
   "dhaka-vip": {"names": ["Naya Paltan Road", "Inner Circular Road", "Shapla Square"], "bbox": [23.7263, 90.410, 23.7373, 90.422], "from": "Kakrail / Nightingale junction", "to": "Motijheel / Shapla Square"},
-  "dhaka-shahbagh": {"names": ["Maolana Bhasani Road"], "bbox": [23.7335, 90.395, 23.7383, 90.404]}
+  "dhaka-shahbagh": {"names": ["Maolana Bhasani Road"], "bbox": [23.7335, 90.395, 23.7383, 90.404]},
+  "dhaka-green-road": {"names": ["Green Road"], "bbox": [23.7400, 90.382, 23.7585, 90.391]},
+  "dhaka-panthapath": {"names": ["Panthapath"], "bbox": [23.7495, 90.3775, 23.7535, 90.3935]}
 }
