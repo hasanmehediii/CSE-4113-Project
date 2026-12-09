@@ -100,7 +100,8 @@ def test_training_report_and_mapped_inference(supplied_model):
     assert set(report["evaluation"]) == {"waterlogging", "traffic_jam"}
     at = datetime.fromisoformat("2026-10-20T18:00:00+06:00")
     result = model.predict(at, 40, 30)
-    assert len(result["roads"]) == 14
+    assert len(result["roads"]) == len(mapping)
+    assert {"dhaka-green-road", "dhaka-panthapath"} <= {row["road_id"] for row in result["roads"]}
     assert result["issue_time"] == "2026-10-20T17:30:00+06:00"
     assert result["aggregation"] == "maximum_segment_probability"
     assert result["coverage"]["trained_segments"] == 210
