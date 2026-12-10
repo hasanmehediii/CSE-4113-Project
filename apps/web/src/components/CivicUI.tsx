@@ -49,7 +49,7 @@ export function CivicShell({ title, intro, children }: {
     const { tr } = useCivicLocale();
     return <main id="main" className="container civic-shell">
         <header className="civic-heading">
-            <span className="eyebrow">{tr("DHAKA \u2022 COMMUNITY SERVICES")}</span>
+            <span className="eyebrow"><span className="status-dot" aria-hidden="true" />{tr("DHAKA \u2022 COMMUNITY SERVICES")}</span>
             <h1>{title}</h1>
             {intro && <p>{intro}</p>}
         </header>

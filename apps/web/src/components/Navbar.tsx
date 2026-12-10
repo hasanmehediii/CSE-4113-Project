@@ -12,6 +12,13 @@ export default function Navbar() {
   const { t, language, setLanguage, theme, setTheme, user, unreadNotifications, refreshNotifications } = useApp();
   const [open, setOpen] = useState(false);
   const navigation = useRef<HTMLElement>(null);
+  const navLinksRef = useRef<HTMLDivElement>(null);
+  const dragState = useRef<{ active: boolean; moved: boolean; startX: number; scrollLeft: number }>({
+    active: false,
+    moved: false,
+    startX: 0,
+    scrollLeft: 0,
+  });
   const menuButton = useRef<HTMLButtonElement>(null);
   const accountHref = user ? "/account" : "/login";
   const accountText = user ? t("My account", "আমার অ্যাকাউন্ট") : t("Sign in", "লগইন");
@@ -68,7 +75,59 @@ export default function Navbar() {
           <Image src="/logo.png" alt="" width={42} height={42} loading="eager" />
           <span>Dubsi<span className="brand-blue">Bhai</span><small>{t("Dhaka civic platform", "ঢাকার নাগরিক সেবা")}</small></span>
         </Link>
-        <div className="nav-links">{links.map(link => <Link key={link.href} href={link.href} aria-current={pathname === link.href ? "page" : undefined} onClick={() => setOpen(false)}>{link.text}</Link>)}</div>
+        <div
+          ref={navLinksRef}
+          className="nav-links"
+          onPointerDown={event => {
+            if (event.pointerType === "touch" || event.button !== 0) return;
+            const el = navLinksRef.current;
+            if (!el || el.scrollWidth <= el.clientWidth) return;
+            dragState.current = { active: true, moved: false, startX: event.clientX, scrollLeft: el.scrollLeft };
+          }}
+          onPointerMove={event => {
+            const el = navLinksRef.current;
+            if (!el || !dragState.current.active) return;
+            const dx = event.clientX - dragState.current.startX;
+            if (!dragState.current.moved && Math.abs(dx) > 6) {
+              dragState.current.moved = true;
+              el.dataset.dragging = "true";
+              if (!el.hasPointerCapture(event.pointerId)) el.setPointerCapture(event.pointerId);
+            }
+            if (dragState.current.moved) el.scrollLeft = dragState.current.scrollLeft - dx;
+          }}
+          onPointerUp={event => {
+            const el = navLinksRef.current;
+            const wasMoved = dragState.current.moved;
+            dragState.current.active = false;
+            if (el) {
+              delete el.dataset.dragging;
+              if (el.hasPointerCapture(event.pointerId)) el.releasePointerCapture(event.pointerId);
+            }
+            if (wasMoved) {
+              window.setTimeout(() => { dragState.current.moved = false; }, 0);
+            }
+          }}
+          onPointerCancel={() => {
+            dragState.current.active = false;
+            if (navLinksRef.current) delete navLinksRef.current.dataset.dragging;
+          }}
+          onClickCapture={event => {
+            if (dragState.current.moved) {
+              event.preventDefault();
+              event.stopPropagation();
+              dragState.current.moved = false;
+            }
+          }}
+          onWheel={event => {
+            const el = navLinksRef.current;
+            if (!el || el.scrollWidth <= el.clientWidth) return;
+            if (Math.abs(event.deltaY) > Math.abs(event.deltaX)) {
+              el.scrollLeft += event.deltaY;
+            }
+          }}
+        >
+          {links.map(link => <Link key={link.href} href={link.href} aria-current={pathname === link.href ? "page" : undefined} draggable={false} onClick={() => setOpen(false)}>{link.text}</Link>)}
+        </div>
         <div className="nav-actions">
           <button type="button" className="language-toggle" onClick={() => setLanguage(language === "en" ? "bn" : "en")} aria-label={t("Switch to Bangla", "ইংরেজিতে দেখুন")}>
             <span lang="en" className={language === "en" ? "selected" : ""}>EN</span><span lang="bn" className={language === "bn" ? "selected" : ""}>বাংলা</span>

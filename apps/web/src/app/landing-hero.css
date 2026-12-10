@@ -20,8 +20,8 @@ html { scrollbar-gutter: stable; }
   width: min(1280px, calc(100% - 48px));
   height: 58px;
   margin-inline: auto;
-  padding: 0 12px 0 18px;
-  gap: 24px;
+  padding: 0 12px 0 16px;
+  gap: 14px;
   border: 1px solid color-mix(in srgb, var(--emerald) 16%, var(--line));
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.86);
@@ -42,20 +42,37 @@ html { scrollbar-gutter: stable; }
 
 .site-header .nav-links {
   display: flex;
-  justify-content: center;
+  justify-content: safe center;
   align-self: stretch;
   align-items: center;
-  gap: clamp(8px, 1.3vw, 18px);
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  padding-inline: 4px;
+  gap: clamp(6px, 1vw, 14px);
   font-size: 13px;
   line-height: 20px;
   font-weight: 500;
+  cursor: grab;
+  user-select: none;
+}
+.site-header .nav-links::-webkit-scrollbar {
+  display: none;
+}
+.site-header .nav-links[data-dragging="true"] {
+  cursor: grabbing;
 }
 .site-header .nav-links a {
   display: flex;
+  flex-shrink: 0;
   align-items: center;
   justify-content: center;
   height: 36px;
-  padding: 0 12px;
+  padding: 0 11px;
   border-radius: 999px;
   position: relative;
   white-space: nowrap;
@@ -109,10 +126,10 @@ html { scrollbar-gutter: stable; }
 }
 .site-header .nav-login {
   flex: 0 0 auto;
-  min-width: 118px;
+  min-width: auto;
   height: 38px;
   min-height: 0;
-  padding: 8px 16px;
+  padding: 8px 14px;
   gap: 8px;
   border-radius: 999px;
   font-size: 12px;

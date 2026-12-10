@@ -9,6 +9,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+$repoRoot = if (Test-Path -LiteralPath (Join-Path $PSScriptRoot '.env.example')) { $PSScriptRoot } else { Split-Path -Parent $PSScriptRoot }
 
 function Invoke-Docker {
     param([string[]]$DockerArguments)
@@ -29,16 +30,16 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Docker Compose v2 is required. Update Docker Desktop.' }
 
     foreach ($relativePath in @('.env', 'apps/web/.env.local')) {
-        $targetPath = Join-Path $PSScriptRoot $relativePath
+        $targetPath = Join-Path $repoRoot $relativePath
         if (-not (Test-Path -LiteralPath $targetPath)) {
-            $examplePath = if ($relativePath -eq '.env') { Join-Path $PSScriptRoot '.env.example' } else { Join-Path $PSScriptRoot 'apps/web/.env.example' }
+            $examplePath = if ($relativePath -eq '.env') { Join-Path $repoRoot '.env.example' } else { Join-Path $repoRoot 'apps/web/.env.example' }
             Copy-Item -LiteralPath $examplePath -Destination $targetPath
             Write-Host "Created $relativePath from its example."
         }
     }
     $clientIds = @{}
     foreach ($relativePath in @('.env', 'apps/web/.env.local')) {
-        foreach ($configLine in Get-Content -LiteralPath (Join-Path $PSScriptRoot $relativePath)) {
+        foreach ($configLine in Get-Content -LiteralPath (Join-Path $repoRoot $relativePath)) {
             if ($configLine -match '^\s*(GOOGLE_CLIENT_ID|NEXT_PUBLIC_GOOGLE_CLIENT_ID)\s*=\s*(.*?)\s*$') {
                 $clientIds[$Matches[1]] = $Matches[2].Trim([char]34).Trim([char]39)
             }
@@ -48,14 +49,14 @@ try {
         throw 'The Google client IDs in .env and apps/web/.env.local differ. Set them to the same OAuth web client ID.'
     }
     $postgresHostPort = 5432
-    foreach ($configLine in Get-Content -LiteralPath (Join-Path $PSScriptRoot '.env')) {
+    foreach ($configLine in Get-Content -LiteralPath (Join-Path $repoRoot '.env')) {
         if ($configLine -match '^\s*POSTGRES_HOST_PORT\s*=\s*(\d+)\s*$') { $postgresHostPort = [int]$Matches[1] }
     }
     $composeArguments = @(
-        'compose', '--project-directory', (Join-Path $PSScriptRoot 'infra'),
-        '--env-file', (Join-Path $PSScriptRoot '.env'),
-        '--env-file', (Join-Path $PSScriptRoot 'apps/web/.env.local'),
-        '-f', (Join-Path $PSScriptRoot 'infra/docker-compose.local.yml')
+        'compose', '--project-directory', (Join-Path $repoRoot 'infra'),
+        '--env-file', (Join-Path $repoRoot '.env'),
+        '--env-file', (Join-Path $repoRoot 'apps/web/.env.local'),
+        '-f', (Join-Path $repoRoot 'infra/docker-compose.local.yml')
     )
     Invoke-Docker ($composeArguments + @('config', '--quiet'))
     $dataServices = @('db', 'mongodb', 'redis', 'mailpit')
@@ -116,9 +117,9 @@ try {
     Write-Host 'Email inbox: http://localhost:8025 | API proxy: http://localhost:8080'
     Write-Host "PostgreSQL: localhost:$postgresHostPort (database/user dubsibhai, password local-dev-only)"
     Write-Host 'Redis: localhost:6379 | MongoDB: mongodb://localhost:27017/dubsibhai'
-    Write-Host 'Logs: ./start.ps1 -Logs | Stop: ./start.ps1 -Stop'
+    Write-Host 'Logs: ./scripts/start.ps1 -Logs | Stop: ./scripts/start.ps1 -Stop'
 } catch {
     Write-Host "Startup failed: $($_.Exception.Message)" -ForegroundColor Red
-    Write-Host 'Run ./start.ps1 -Logs for service errors. Stop competing services for port conflicts.'
+    Write-Host 'Run ./scripts/start.ps1 -Logs for service errors. Stop competing services for port conflicts.'
     exit 1
 }

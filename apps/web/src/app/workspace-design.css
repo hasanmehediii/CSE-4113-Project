@@ -105,8 +105,7 @@
 .account-access-story {
   position: sticky;
   top: calc(var(--site-header-height) + 18px);
-  min-height: 560px;
-  height: min(680px, calc(100svh - var(--site-header-height) - 64px));
+  min-height: 580px;
   overflow: hidden;
   border-radius: 24px;
   border: 1px solid rgba(166, 242, 223, 0.22);
@@ -115,8 +114,6 @@
   color: #fff;
   box-shadow: 0 24px 56px -22px rgba(8, 45, 58, 0.42);
 }
-.account-access-photo-container { position: absolute; inset: 0; z-index: -3; }
-.account-access-photo { object-fit: cover; object-position: 38% center; opacity: .34; }
 .account-access-shade {
   position: absolute;
   inset: 0;
@@ -124,7 +121,7 @@
   background:
     radial-gradient(ellipse 68% 58% at 88% 15%, rgba(44, 212, 174, 0.30), transparent 62%),
     radial-gradient(ellipse 60% 54% at 14% 85%, rgba(16, 134, 206, 0.28), transparent 62%),
-    linear-gradient(160deg, rgba(10, 48, 52, 0.88) 0%, rgba(10, 46, 62, 0.90) 55%, rgba(8, 30, 44, 0.95) 100%);
+    linear-gradient(155deg, #0b333d 0%, #0d4b57 52%, #0e607a 100%);
 }
 .account-access-grid-overlay {
   position: absolute;
@@ -140,9 +137,38 @@
   background:
     radial-gradient(ellipse 68% 58% at 88% 15%, rgba(56, 210, 180, 0.22), transparent 62%),
     radial-gradient(ellipse 60% 54% at 14% 85%, rgba(82, 196, 255, 0.18), transparent 62%),
-    linear-gradient(160deg, rgba(9, 17, 24, 0.90) 0%, rgba(10, 22, 30, 0.94) 100%);
+    linear-gradient(160deg, rgba(9, 17, 24, 0.96) 0%, rgba(10, 22, 30, 0.98) 100%);
 }
-.account-access-story-content { height: 100%; min-height: inherit; display: flex; flex-direction: column; justify-content: space-between; gap: 36px; padding: 34px; }
+.account-access-story-content { height: 100%; min-height: inherit; display: flex; flex-direction: column; justify-content: space-between; gap: 22px; padding: 32px; }
+.account-access-visual {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 210px;
+  margin-block: 4px;
+}
+.account-access-ring {
+  position: absolute;
+  border-radius: 50%;
+  pointer-events: none;
+}
+.account-access-ring.ring-one {
+  width: 190px;
+  height: 190px;
+  border: 1px solid rgba(166, 242, 223, 0.22);
+}
+.account-access-ring.ring-two {
+  width: 245px;
+  height: 245px;
+  border: 1px dashed rgba(140, 207, 255, 0.18);
+}
+.account-access-3d {
+  position: relative;
+  width: 210px;
+  height: 210px;
+  object-fit: contain;
+  filter: drop-shadow(0 18px 28px rgba(4, 28, 36, 0.45));
+}
 .account-access-wordmark { font-size: 22px; line-height: 30px; font-weight: 700; letter-spacing: -.5px; }
 .account-access-pill {
   display: inline-flex;

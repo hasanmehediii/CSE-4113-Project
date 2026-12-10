@@ -15,7 +15,7 @@ import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 
 export const metadata: Metadata = {
-  title: { default: "DubsiBhai — A better Dhaka, together", template: "%s | DubsiBhai" },
+  title: { default: "DubsiBhai", template: "%s | DubsiBhai" },
   description: "Urban waterlogging and drainage management for Dhaka.",
   icons: { icon: "/logo.png" },
   // OSM tiles require a real browser Referer. Cross-origin requests receive

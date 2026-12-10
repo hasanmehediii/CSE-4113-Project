@@ -84,6 +84,10 @@ export default function RegistrationForm() {
         <div className="registration-actions"><Link className="button" href="/verify-email">{t("Verify email", "ইমেইল যাচাই করুন")}</Link><Link className="button secondary" href="/login">{t("Sign in", "লগইন")}</Link>{submitted.phoneProvided && <button className="button secondary" type="button" onClick={() => setSubmitted(null)}>{t("Try signing up again", "আবার নিবন্ধনের চেষ্টা করুন")}</button>}</div>
         <Link className="text-link" href="/resend-verification">{t("Resend verification email", "আবার যাচাইকরণ ইমেইল পাঠান")}</Link>
       </div> : <>
+        <nav className="auth-mode-switch" aria-label={t("Account access", "অ্যাকাউন্টে প্রবেশ")}>
+          <Link href="/login">{t("Sign in", "লগইন")}</Link>
+          <Link href="/register" aria-current="page">{t("Create account", "অ্যাকাউন্ট খুলুন")}</Link>
+        </nav>
         <CivicForm onSubmit={submit} className="registration-form" aria-busy={busy}>
           <fieldset disabled={busy || loading} className="registration-fields">
             <fieldset className="registration-role-choice">
