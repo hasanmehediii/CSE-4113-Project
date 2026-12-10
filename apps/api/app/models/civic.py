@@ -302,3 +302,26 @@ class OutboxEvent(Base):
     payload: Mapped[dict] = mapped_column(JSON)
     created_at: Mapped[int] = mapped_column(BigInteger, default=now)
     delivered_at: Mapped[int | None] = mapped_column(BigInteger)
+
+
+class Notification(Base):
+    __tablename__ = "notifications"
+    __table_args__ = (
+        CheckConstraint(
+            "notification_type IN "
+            "('submitted','assigned','in_progress','completed','resolved','rejected','reopened')",
+            name="ck_notification_type",
+        ),
+        Index("ix_notifications_user_time", "user_id", "created_at"),
+        Index("ix_notifications_user_unread", "user_id", "read_at"),
+    )
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    complaint_id: Mapped[str] = mapped_column(ForeignKey("complaints.id", ondelete="CASCADE"))
+    notification_type: Mapped[str] = mapped_column(String(30))
+    title_en: Mapped[str] = mapped_column(String(180))
+    title_bn: Mapped[str] = mapped_column(String(180))
+    body_en: Mapped[str] = mapped_column(String(500))
+    body_bn: Mapped[str] = mapped_column(String(500))
+    read_at: Mapped[int | None] = mapped_column(BigInteger)
+    created_at: Mapped[int] = mapped_column(BigInteger, default=now)

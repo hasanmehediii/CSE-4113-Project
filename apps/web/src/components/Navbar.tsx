@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { civicText } from "@/lib/civic-i18n";
 import { handleHomeAnchorClick } from "@/lib/home-anchor";
+import NotificationBell from "./NotificationBell";
 import { useApp } from "./Providers";
 
 export default function Navbar() {
@@ -26,6 +27,8 @@ export default function Navbar() {
     ...(user?.role === "citizen" ? [{ href: "/workers/apply", text: civicText("Become a worker", language) }] : []),
     ...(user?.role === "worker" ? [{ href: "/worker", text: civicText("Worker dashboard", language) }] : []),
     ...(user?.role === "admin" ? [{ href: "/admin", text: civicText("Mayor dashboard", language) }] : []),
+    ...(user ? [{ href: "/notifications", text: t("Notifications", "বিজ্ঞপ্তি") }] : []),
+    { href: "/leaderboard", text: t("Leaderboard", "লিডারবোর্ড") },
     { href: "/#how-it-works", text: t("How it works", "যেভাবে কাজ করে") },
     { href: "/#mission", text: t("Our mission", "আমাদের লক্ষ্য") },
     { href: "/#faq", text: t("FAQs", "জিজ্ঞাসা") },
@@ -68,6 +71,7 @@ export default function Navbar() {
               {theme === "light" ? <path d="M21 13a8.5 8.5 0 0 1-10-10 9 9 0 1 0 10 10Z" /> : <><circle cx="12" cy="12" r="4" /><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5" /></>}
             </svg>
           </button>
+          <NotificationBell />
           <Link className="button small nav-login" href={accountHref} onClick={() => setOpen(false)}>{accountText}<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="M4 12h15m-6-6 6 6-6 6" /></svg></Link>
           <button ref={menuButton} type="button" className="menu-toggle" aria-expanded={open} aria-controls="mobile-nav" aria-label={open ? t("Close menu", "মেনু বন্ধ করুন") : t("Open menu", "মেনু খুলুন")} onClick={() => setOpen(previous => !previous)}>
             <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true">{open ? <path d="m6 6 12 12M6 18 18 6" /> : <path d="M4 6h16M4 12h16M4 18h16" />}</svg>

@@ -1,5 +1,6 @@
 const origin = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000").replace(/\/$/, "");
-const base = origin.endsWith("/api/v1") ? origin : `${origin}/api/v1`;
+export const apiBase = origin.endsWith("/api/v1") ? origin : `${origin}/api/v1`;
+const base = apiBase;
 export class ApiError extends Error {
   constructor(public status: number, public detail: string) { super(detail); }
 }

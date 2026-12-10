@@ -51,6 +51,17 @@ interface Analytics {
     users: number;
     workers: number;
     unmapped_reports: number;
+    rewards_analytics?: {
+        month_label: string;
+        active_ranked_citizens: number;
+        monthly_active_citizens: number;
+        blocked_accounts_excluded: number;
+        by_reason: Record<string, number>;
+        forfeited_points: number;
+        monthly_leaders: { rank: number; id: string; name: string; points: number }[];
+        all_time_leaders: { rank: number; id: string; name: string; points: number }[];
+        badge_counts: Record<string, number>;
+    };
 }
 export default function AdminDashboard() { return <Gate roles={["admin"]}><Workspace /></Gate>; }
 function Workspace() {
@@ -67,10 +78,11 @@ function Bars({ values, title }: {
     return <section className="civic-card"><h2>{title}</h2>{Object.entries(values).map(([name, count]) => <div key={name} className="civic-chart-row"><span>{label(name)}</span><meter min={0} max={max} value={count} aria-label={`${label(name)}: ${number(count)}`}/><strong>{number(count)}</strong></div>)}{!Object.keys(values).length && <p>{tr("No reports yet.")}</p>}</section>;
 }
 function Overview() {
-    const { tr, number } = useCivicLocale();
+    const { tr, label, number } = useCivicLocale();
     const stats = useResource<Analytics>("/admin/analytics", 20000);
     const data = stats.data;
-    return <><Feedback loading={stats.loading} error={stats.error} retry={() => void stats.reload()}/>{data && <><div className="civic-stats"><div><strong>{number(data.total_reports ?? Object.values(data.by_status).reduce((a, b) => a + b, 0))}</strong><span>{tr("Total reports")}</span></div><div><strong>{number(data.by_status.resolved || 0)}</strong><span>{tr("Confirmed resolutions")}</span></div><div><strong>{number(data.users)}</strong><span>{tr("Accounts")}</span></div><div><strong>{number(data.workers)}</strong><span>{tr("Approved workers")}</span></div></div><p>{tr("Charts count each incident and road update once. Total reports include every submission.")}</p><div className="civic-detail-grid"><Bars title={tr("Reports by status")} values={data.by_status}/><Bars title={tr("Reports by category")} values={data.by_category}/></div><div className="civic-detail-grid"><section className="civic-card"><h2>{tr("Where help is needed")}</h2>{data.by_area.map(a => <div className="civic-ledger-row" key={a.area}><strong>{a.area}</strong><span>{number(a.total)}{tr(" reports \u00B7 ")}{number(a.resolved)}{tr(" resolved")}</span></div>)}<p>{number(data.unmapped_reports)}{tr(" reports are not yet linked to a catalogued road.")}</p></section><section className="civic-card"><h2>{tr("Community point leaders")}</h2>{data.leaders.map((p, i) => <div className="civic-ledger-row" key={p.id}><span>{number(i + 1)}. {p.name}</span><strong>{number(p.points)}{tr(" pts")}</strong></div>)}{!data.leaders.length && <p>{tr("Contributions will appear here.")}</p>}</section></div></>}</>;
+    const ra = data?.rewards_analytics;
+    return <><Feedback loading={stats.loading} error={stats.error} retry={() => void stats.reload()}/>{data && <><div className="civic-stats"><div><strong>{number(data.total_reports ?? Object.values(data.by_status).reduce((a, b) => a + b, 0))}</strong><span>{tr("Total reports")}</span></div><div><strong>{number(data.by_status.resolved || 0)}</strong><span>{tr("Confirmed resolutions")}</span></div><div><strong>{number(data.users)}</strong><span>{tr("Accounts")}</span></div><div><strong>{number(data.workers)}</strong><span>{tr("Approved workers")}</span></div></div><p>{tr("Charts count each incident and road update once. Total reports include every submission.")}</p><div className="civic-detail-grid"><Bars title={tr("Reports by status")} values={data.by_status}/><Bars title={tr("Reports by category")} values={data.by_category}/></div><div className="civic-detail-grid"><section className="civic-card"><h2>{tr("Where help is needed")}</h2>{data.by_area.map(a => <div className="civic-ledger-row" key={a.area}><strong>{a.area}</strong><span>{number(a.total)}{tr(" reports \u00B7 ")}{number(a.resolved)}{tr(" resolved")}</span></div>)}<p>{number(data.unmapped_reports)}{tr(" reports are not yet linked to a catalogued road.")}</p></section><section className="civic-card"><h2>{tr("Community point leaders")}</h2>{data.leaders.map((p, i) => <div className="civic-ledger-row" key={p.id}><span>{number(i + 1)}. {p.name}</span><strong>{number(p.points)}{tr(" pts")}</strong></div>)}{!data.leaders.length && <p>{tr("Contributions will appear here.")}</p>}</section></div>{ra && <div className="civic-detail-grid"><section className="civic-card"><h2>{tr("Monthly citizen leaders")} ({ra.month_label})</h2>{ra.monthly_leaders.map(p => <div className="civic-ledger-row" key={p.id}><span>{number(p.rank)}. {p.name}</span><strong>{number(p.points)}{tr(" pts")}</strong></div>)}{!ra.monthly_leaders.length && <p>{tr("No monthly points yet.")}</p>}<p><small>{number(ra.blocked_accounts_excluded)} {tr("blocked accounts excluded · ")}{number(ra.forfeited_points)} {tr("pts forfeited")}</small></p></section><section className="civic-card"><h2>{tr("Rewards & ledger breakdown")}</h2>{Object.entries(ra.by_reason).map(([reason, total]) => <div className="civic-ledger-row" key={reason}><span>{label(reason)}</span><strong>{total > 0 ? "+" : ""}{number(total)}</strong></div>)}{!Object.keys(ra.by_reason).length && <p>{tr("No ledger activity yet.")}</p>}</section></div>}</>}</>;
 }
 function Reports() {
     const { tr } = useCivicLocale();

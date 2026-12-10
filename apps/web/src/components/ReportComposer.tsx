@@ -9,6 +9,7 @@ import { isDhakaLocation, parseReportLocation, type ReportLocation } from "@/lib
 import { CivicShell, CivicForm, CivicFileInput, Feedback } from "./CivicUI";
 import LocationPicker from "./map/LocationPicker";
 import IncidentChoice from "./IncidentChoice";
+import VoiceComplaintInput from "./VoiceComplaintInput";
 
 function ReportIcon({ type }: { type: "report" | "road" | "pin" | "photo" }) {
   return <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -32,6 +33,7 @@ export default function ReportComposer() {
   const [error, setError] = useState("");
   const [locationError, setLocationError] = useState("");
   const [manualOpen, setManualOpen] = useState(false);
+  const descriptionRef = useRef<HTMLTextAreaElement>(null);
   const locationPanel = useRef<HTMLElement>(null);
   const alive = useRef(true);
   const locationRevision = useRef(0);
@@ -124,7 +126,16 @@ export default function ReportComposer() {
             <label>{tr("Category")}<select name="category_code" required defaultValue="" onChange={event => setCategoryCode(event.target.value)}><option value="" disabled>{tr("Select a category")}</option>{categories.data?.map(category => <option key={category.code} value={category.code}>{label(category.code, category.label)}</option>)}</select></label>
             {kind === "road_update" && <label>{tr("Observed condition")}<select name="condition"><option value="bad">{tr("Bad")}</option><option value="good">{tr("Good")}</option><option value="unknown">{tr("Unknown")}</option></select></label>}
           </div>
-          <label>{tr("What did you observe?")}<textarea name="description" required minLength={10} maxLength={5000} rows={4} placeholder={tr("Describe the problem, when you noticed it, and who is affected.")} /></label>
+          <label>{tr("What did you observe?")}<textarea ref={descriptionRef} name="description" required minLength={10} maxLength={5000} rows={4} placeholder={tr("Describe the problem, when you noticed it, and who is affected.")} /></label>
+          <VoiceComplaintInput
+            disabled={busy}
+            onTranscript={text => {
+              const el = descriptionRef.current;
+              if (!el) return;
+              el.value = el.value.trim() ? `${el.value.trim()} ${text}` : text;
+              el.focus();
+            }}
+          />
           <label>{tr("Street / landmark")}<input name="address" required minLength={3} maxLength={300} placeholder={tr("Road, area, or a nearby landmark")} /></label>
           <Feedback error={categories.error} retry={() => void categories.reload()} />
         </section>

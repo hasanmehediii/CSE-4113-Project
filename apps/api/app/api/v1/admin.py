@@ -26,6 +26,7 @@ from app.schemas.civic import (
     RoadInput,
 )
 from app.services import civic_service as service
+from app.services import rewards_service
 
 router = APIRouter(prefix="/admin", tags=["Administration"], dependencies=[Depends(require_csrf)])
 Admin = Annotated[object, Depends(require_roles("admin"))]
@@ -232,6 +233,7 @@ def analytics(admin: Admin, db: Database):
         ),
         "users": db.scalar(select(func.count()).select_from(User)),
         "workers": db.scalar(select(func.count()).select_from(User).where(User.role == "worker")),
+        "rewards_analytics": rewards_service.mayor_rewards_analytics(db),
     }
 
 

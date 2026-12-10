@@ -1,11 +1,12 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile
 
 from app.core.dependencies import Database, require_csrf, require_roles
 from app.core.rate_limit import enforce
 from app.schemas.civic import ComplaintInput, EvidenceInput, ResolutionInput, VoteInput
 from app.services import civic_service as service
+from app.services import voice_service
 
 router = APIRouter(prefix="/complaints", tags=["Complaints"], dependencies=[Depends(require_csrf)])
 Contributor = Annotated[object, Depends(require_roles("citizen", "worker", "admin"))]
@@ -88,6 +89,23 @@ def vote(complaint_id: str, data: VoteInput, user: Voter, request: Request, db: 
 @router.post("/{complaint_id}/false-reports", status_code=201)
 def false_report(complaint_id: str, data: EvidenceInput, user: Worker, db: Database):
     return service.false_report(db, user, complaint_id, data)
+
+
+@router.post("/transcribe")
+async def transcribe_voice(
+    user: Contributor,
+    request: Request,
+    audio: Annotated[UploadFile, File(...)],
+    language: Annotated[str, Form()] = "bn-BD",
+):
+    enforce(request, "voice-transcribe", user.id, 15, 3600)
+    data = await audio.read(voice_service.MAX_AUDIO_BYTES + 1)
+    return voice_service.transcribe_audio(data, audio.content_type or "", language=language)
+
+
+@router.post("/{complaint_id}/in-progress")
+def in_progress(complaint_id: str, user: Worker, db: Database):
+    return service.mark_in_progress(db, user, complaint_id)
 
 
 @router.post("/{complaint_id}/resolutions", status_code=201)

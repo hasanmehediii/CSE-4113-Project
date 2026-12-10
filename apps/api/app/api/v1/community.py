@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 
-from app.core.dependencies import Database, require_csrf, require_roles
+from app.core.dependencies import Database, current_session, require_csrf, require_roles
 from app.core.rate_limit import enforce
 from app.models.civic import (
     Assignment,
@@ -21,6 +21,7 @@ from app.schemas.civic import (
     WorkerLocationInput,
 )
 from app.services import civic_service as service
+from app.services import rewards_service
 from app.services.worker_service import submit_application
 
 router = APIRouter(tags=["Community"], dependencies=[Depends(require_csrf)])
@@ -55,6 +56,34 @@ def points(
             for e in entries
         ],
     }
+
+
+@router.get("/me/rewards")
+def my_rewards(user: Member, db: Database):
+    return rewards_service.user_rewards_summary(db, user.id)
+
+
+@router.get("/leaderboard")
+def leaderboard(
+    request: Request,
+    db: Database,
+    period: Literal["monthly", "all_time"] = "all_time",
+    limit: int = Query(default=20, ge=1, le=50),
+    offset: int = Query(default=0, ge=0),
+):
+    viewer_id: str | None = None
+    try:
+        session = current_session(request, db)
+        viewer_id = session.user_id
+    except HTTPException:
+        viewer_id = None
+    return rewards_service.leaderboard(
+        db,
+        period=period,
+        limit=limit,
+        offset=offset,
+        viewer_id=viewer_id,
+    )
 
 
 @router.get("/me/complaints")

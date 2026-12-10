@@ -25,6 +25,7 @@ from app.models.civic import (
     now,
 )
 from app.models.user import AuthSession, User
+from app.services.notification_service import notify_complaint_status
 
 OPEN = ("open", "assigned", "awaiting_confirmation", "disputed")
 INCIDENT_RADIUS_KM = 0.08
@@ -199,6 +200,8 @@ def create_complaint(db: Session, user: User, data):
         category_code=row.category_code,
         location={"type": "Point", "coordinates": [row.longitude, row.latitude]},
     )
+    if row.kind == "complaint":
+        notify_complaint_status(db, parent or row, "submitted", recipient_ids=[user.id])
     return row
 
 
@@ -262,6 +265,16 @@ def award_verified(db, row, user_ids):
     return given
 
 
+def award_report_confirmers(db, row, voter_ids):
+    """1 point per active independent voter who confirmed a verified report (no duplicates)."""
+    reporters = set(db.scalars(select(Complaint.author_id).where(incident_members(row.id))).all())
+    for voter_id in voter_ids:
+        if voter_id in reporters:
+            continue
+        source = f"confirm_report:{row.id}:{voter_id}"
+        points(db, voter_id, 1, "report_confirmation", source, row.id)
+
+
 def check_verified(db, row):
     """5 verified citizens or 3 approved workers confirming the report verify it; every
     reporter of the incident then receives points once."""
@@ -275,6 +288,18 @@ def check_verified(db, row):
         select(Complaint.author_id).where(incident_members(row.id)).distinct().order_by(Complaint.author_id)
     ).all()
     award_verified(db, row, reporters)
+    confirmers = db.scalars(
+        select(ComplaintVote.user_id)
+        .join(User, User.id == ComplaintVote.user_id)
+        .where(
+            ComplaintVote.complaint_id == row.id,
+            ComplaintVote.value == 1,
+            User.is_active.is_(True),
+            User.email_verified.is_(True),
+        )
+        .order_by(ComplaintVote.user_id)
+    ).all()
+    award_report_confirmers(db, row, confirmers)
     event(db, "complaint.verified", row.id, reporters=len(reporters))
 
 
@@ -296,6 +321,8 @@ def false_ruling(db, row):
     ):
         assignment.status = "cancelled"
     event(db, "complaint.false", row.id, subject_user_id=row.author_id)
+    if row.kind == "complaint":
+        notify_complaint_status(db, row, "rejected")
 
 
 def check_false(db, row):
@@ -373,6 +400,8 @@ def vote_complaint(db, user, complaint_id, value):
     db.flush()
     check_false(db, row)
     check_verified(db, row)
+    if value == 1 and row.verified_at and row.status != "false" and user.email_verified:
+        award_report_confirmers(db, row, [user.id])
     return {**report_votes(db, row.id), "verified": bool(row.verified_at)}
 
 
@@ -659,7 +688,24 @@ def assign(db, actor, complaint_id, worker_id=None, *, reassign=False):
         worker_id=worker_id, source=source,
         previous_worker_id=previous.worker_id if previous else None,
     )
+    notify_complaint_status(db, row, "assigned")
     return {"id": assignment.id, "worker_id": worker_id, "source": source}
+
+
+def mark_in_progress(db, worker, complaint_id):
+    row = get_complaint(db, complaint_id, lock=True)
+    assignment = db.scalar(
+        select(Assignment)
+        .where(Assignment.complaint_id == row.id, Assignment.status == "active")
+        .with_for_update()
+    )
+    if not assignment or assignment.worker_id != worker.id:
+        raise HTTPException(403, "Only the assigned worker can mark work in progress")
+    if row.status != "assigned":
+        raise HTTPException(409, "Only assigned complaints can be marked in progress")
+    event(db, "complaint.in_progress", row.id, worker_id=worker.id, assignment_id=assignment.id)
+    notify_complaint_status(db, row, "in_progress")
+    return {"complaint_id": row.id, "status": "in_progress"}
 
 
 def resolve(db, worker, complaint_id, data):
@@ -686,6 +732,7 @@ def resolve(db, worker, complaint_id, data):
     set_incident_status(db, row, "awaiting_confirmation")
     db.flush()
     event(db, "resolution.submitted", resolution.id, complaint_id=row.id, worker_id=worker.id)
+    notify_complaint_status(db, row, "completed")
     return resolution_output(db, resolution)
 
 
@@ -772,6 +819,7 @@ def vote_resolution(db, user, resolution_id, data):
             )
         )
         event(db, "resolution.disputed", resolution.id, complaint_id=row.id)
+        notify_complaint_status(db, row, "reopened")
     elif counts["likes"] >= 5 and resolution.status == "pending":
         resolution.status, resolution.confirmed_at = "confirmed", now()
         set_incident_status(db, row, "resolved")
@@ -784,7 +832,31 @@ def vote_resolution(db, user, resolution_id, data):
             row.id,
             resolution.id,
         )
+        verifiers = db.scalars(
+            select(ResolutionVote.user_id)
+            .join(User, User.id == ResolutionVote.user_id)
+            .where(
+                ResolutionVote.resolution_id == resolution.id,
+                ResolutionVote.value == 1,
+                User.role == "citizen",
+                User.is_active.is_(True),
+                User.email_verified.is_(True),
+                User.id != resolution.worker_id,
+            )
+            .order_by(ResolutionVote.user_id)
+        ).all()
+        for verifier_id in verifiers:
+            points(
+                db,
+                verifier_id,
+                1,
+                "resolution_verification",
+                f"verify_resolution:{resolution.id}:{verifier_id}",
+                row.id,
+                resolution.id,
+            )
         event(db, "resolution.confirmed", resolution.id, complaint_id=row.id)
+        notify_complaint_status(db, row, "resolved")
     return resolution_output(db, resolution)
 
 
@@ -827,6 +899,10 @@ def review_case(db, case_id, admin, data):
                 # A false ruling cancelled unfinished work; do not reactivate it.
                 restored = "open"
             set_incident_status(db, complaint, restored)
+            if complaint.kind == "complaint":
+                notify_complaint_status(
+                    db, complaint, "resolved" if restored == "resolved" else "reopened"
+                )
         else:
             resolution = current_resolution(db, complaint.id)
             if (
@@ -838,6 +914,10 @@ def review_case(db, case_id, admin, data):
                 )
             resolution.status = "confirmed" if resolution.confirmed_at else "pending"
             set_incident_status(db, complaint, "resolved" if resolution.confirmed_at else "awaiting_confirmation")
+            if complaint.kind == "complaint":
+                notify_complaint_status(
+                    db, complaint, "resolved" if resolution.confirmed_at else "completed"
+                )
         deduction = db.scalar(select(PointEntry).where(PointEntry.source_key == source))
         if deduction and deduction.delta < 0:
             points(
