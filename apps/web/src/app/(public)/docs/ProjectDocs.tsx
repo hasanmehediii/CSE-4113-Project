@@ -1,6 +1,5 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import { useApp } from "@/components/Providers";
 import {
@@ -25,7 +24,10 @@ export default function ProjectDocs() {
     <main id="main" className={`container ${styles.page}`}>
       <header className={styles.intro}>
         <div className={styles.introCopy}>
-          <p className={styles.kicker}>{t("Project documentation", "প্রকল্পের নথি")}</p>
+          <p className={styles.kicker}>
+            <span className={styles.kickerDot} aria-hidden="true" />
+            {t("Project documentation", "প্রকল্পের নথি")}
+          </p>
           <h1>DubsiBhai</h1>
           <p className={styles.summary}>
             {t(
@@ -34,20 +36,28 @@ export default function ProjectDocs() {
             )}
           </p>
           <div className={styles.introActions}>
-            <Link className="button small" href="/map">{t("Live map", "লাইভ মানচিত্র")} <span aria-hidden="true">→</span></Link>
+            <Link className={`button small ${styles.introPrimary}`} href="/map">{t("Live map", "লাইভ মানচিত্র")} <span aria-hidden="true">→</span></Link>
             <a href={repository} className={styles.reference}>{t("View source", "সোর্স কোড")} <span aria-hidden="true">↗</span></a>
           </div>
         </div>
-        <div className={styles.introVisual}>
-          <Image
-            className={styles.introImage}
-            src="/dubsibhai-banner1.png"
-            alt=""
-            fill
-            sizes="(max-width: 680px) 100vw, (max-width: 1280px) 47vw, 570px"
-            loading="eager"
-          />
-        </div>
+        <dl className={styles.introStack} aria-label={t("System stack", "সিস্টেম স্ট্যাক")}>
+          <div>
+            <dt>{t("Frontend", "ফ্রন্টএন্ড")}</dt>
+            <dd>Next.js · React · Leaflet</dd>
+          </div>
+          <div>
+            <dt>{t("Civic API", "সিভিক API")}</dt>
+            <dd>FastAPI · Auth · Lifecycle</dd>
+          </div>
+          <div>
+            <dt>{t("Data & Cache", "ডেটা ও ক্যাশ")}</dt>
+            <dd>PostgreSQL · Redis</dd>
+          </div>
+          <div>
+            <dt>{t("Intelligence", "মেশিন লার্নিং")}</dt>
+            <dd>ML Risk · Classification</dd>
+          </div>
+        </dl>
       </header>
 
       <div className={styles.layout}>
@@ -157,7 +167,7 @@ export default function ProjectDocs() {
               <code>apps/ml-service</code>{t(". Start the full stack from the repository root with Docker Compose and the project launchers.", "-এ রয়েছে। রিপোজিটরির মূল ফোল্ডার থেকে Docker Compose ও প্রকল্পের লঞ্চার দিয়ে সব সেবা চালু করুন।")}
             </p>
             <div className={styles.commands}>
-              <div><h3>Windows PowerShell</h3><pre><code>{".\\start.ps1"}</code></pre></div>
+              <div><h3>Windows PowerShell</h3><pre><code>{".\\scripts\\start.ps1"}</code></pre></div>
               <div><h3>Linux</h3><pre><code>bash scripts/start.sh</code></pre></div>
             </div>
             <p className={styles.localAddresses}>

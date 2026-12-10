@@ -2,42 +2,61 @@
 .city-map-page { min-height: calc(100svh - var(--site-header-height)); padding: 20px 0 48px; }
 .city-map-container { width: min(1400px, calc(100% - 64px)); margin-inline: auto; }
 .city-map-heading {
+  position: relative;
+  overflow: hidden;
   display: grid;
   grid-template-columns: 1fr minmax(340px, .95fr);
   align-items: center;
   gap: clamp(24px, 5vw, 80px);
-  padding: clamp(22px, 2.6vw, 38px);
-  margin-bottom: 18px;
-  border-radius: 22px;
+  padding: clamp(24px, 2.8vw, 40px);
+  margin-bottom: 20px;
+  border-radius: 24px;
+  border: 1px solid rgba(162, 237, 219, 0.2);
   color: #f4fffc;
   background:
-    linear-gradient(#adf8de0d 1px, transparent 1px) center / 36px 36px,
-    linear-gradient(90deg, #adf8de0d 1px, transparent 1px) center / 36px 36px,
-    linear-gradient(115deg, #10354b, #104a53 62%, #18645e);
+    linear-gradient(rgba(173, 248, 222, 0.065) 1px, transparent 1px) center / 38px 38px,
+    linear-gradient(90deg, rgba(173, 248, 222, 0.065) 1px, transparent 1px) center / 38px 38px,
+    radial-gradient(ellipse 55% 80% at 88% 12%, rgba(56, 210, 180, 0.28), transparent 60%),
+    radial-gradient(ellipse 45% 70% at 10% 90%, rgba(18, 130, 196, 0.26), transparent 62%),
+    linear-gradient(120deg, #0b333d 0%, #0d4b57 52%, #0e607a 100%);
+  box-shadow: 0 20px 50px -22px rgba(8, 45, 58, 0.45);
 }
-.city-map-heading .eyebrow { color: #a2eddb; font-size: 10px; letter-spacing: .12em; }
-.city-map-heading h1 { margin: 6px 0; font-size: clamp(30px, 3vw, 46px); font-weight: 700; line-height: 1.12; }
-.city-map-heading p { margin: 0; color: #d6e8ea; font-size: 14px; line-height: 1.5; }
-.city-map-heading-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 14px 20px; margin-top: 16px; }
-.city-map-heading-actions .button { background: #bcf4df; color: #123d39; border-radius: 999px; padding: 9px 16px; font-size: 13px; }
-.city-map-heading-actions .button:hover { background: #d9ffef; }
-.city-map-all-reports { color: #effdfa; font-size: 13px; }
-.city-map-all-reports:hover { text-decoration: underline; }
+.city-map-heading .eyebrow { color: #a6f2df; font-size: 10px; letter-spacing: .12em; }
+.city-map-heading h1 { margin: 8px 0; font-size: clamp(30px, 3vw, 46px); font-weight: 800; line-height: 1.12; }
+.city-map-heading p { margin: 0; color: #d8ecee; font-size: 14px; line-height: 1.55; }
+.city-map-heading-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 14px 20px; margin-top: 18px; }
+.city-map-heading-actions .button {
+  background: linear-gradient(135deg, #c9fbe8 0%, #9cecd7 100%);
+  color: #0b3a36;
+  border-radius: 999px;
+  padding: 10px 18px;
+  font-size: 13px;
+  box-shadow: 0 8px 20px -8px rgba(0, 0, 0, 0.35);
+}
+.city-map-heading-actions .button:hover { background: #e1fff4; transform: translateY(-1px); }
+.city-map-all-reports { color: #effdfa; font-size: 13px; font-weight: 600; }
+.city-map-all-reports:hover { text-decoration: underline; text-underline-offset: 4px; }
 .city-map-heading a:focus-visible { outline-color: #fff; }
-.city-map-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 0; }
-.city-map-stats > div { padding: 12px 16px; border: 1px solid #caffed30; border-radius: 12px; background: #082f3d80; }
-.city-map-stats dt { display: flex; align-items: center; gap: 8px; color: #d4e9e9; font-size: 12px; line-height: 1.4; }
-.city-map-stats dd { margin: 3px 0 0; }
-.city-map-stats strong { font-size: 25px; line-height: 1.2; font-variant-numeric: tabular-nums; }
-.city-map-stat-dot { width: 7px; height: 7px; flex: none; border-radius: 50%; background: #8ccfff; }
+.city-map-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 0; }
+.city-map-stats > div {
+  padding: 14px 16px;
+  border: 1px solid rgba(196, 255, 236, 0.22);
+  border-radius: 16px;
+  background: rgba(7, 38, 48, 0.56);
+  backdrop-filter: blur(10px);
+}
+.city-map-stats dt { display: flex; align-items: center; gap: 8px; color: #d4eceb; font-size: 12px; line-height: 1.4; }
+.city-map-stats dd { margin: 4px 0 0; }
+.city-map-stats strong { font-size: 26px; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.city-map-stat-dot { width: 8px; height: 8px; flex: none; border-radius: 50%; background: #8ccfff; }
 .city-map-stat-dot.bad { background: #ffaf8a; }
-.city-map-stat-dot.good { background: #82e6bc; }
-.city-map-board { border: 1px solid var(--line); border-radius: 18px; overflow: hidden; background: var(--surface); box-shadow: var(--shadow); }
+.city-map-stat-dot.good { background: #6ee8b7; }
+.city-map-board { border: 1px solid var(--line); border-radius: 22px; overflow: hidden; background: var(--surface); box-shadow: var(--shadow); }
 .city-map-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 24px; padding: 14px 18px; border-bottom: 1px solid var(--line); }
-.city-map-filters { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; width: 364px; flex-shrink: 0; padding: 3px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
-.city-map-filters button { min-width: 0; height: 34px; padding: 6px; border: 0; border-radius: 5px; background: transparent; color: var(--muted); font: 500 12px/20px Arial, "Nirmala UI", sans-serif; white-space: nowrap; }
-.city-map-filters button[aria-pressed=true] { color: var(--blue); background: var(--surface); box-shadow: 0 1px 5px #173d5410; }
-.city-map-search { width: min(100%, 340px); display: flex; align-items: center; gap: 10px; padding: 0 12px; border: 1px solid var(--line); border-radius: 7px; background: var(--bg); color: var(--muted); }
+.city-map-filters { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; width: 372px; flex-shrink: 0; padding: 4px; border: 1px solid var(--line); border-radius: 999px; background: var(--bg); }
+.city-map-filters button { min-width: 0; height: 32px; padding: 4px 8px; border: 0; border-radius: 999px; background: transparent; color: var(--muted); font: 600 12px/20px "Plus Jakarta Sans", Arial, "Nirmala UI", sans-serif; white-space: nowrap; transition: background .18s, color .18s; }
+.city-map-filters button[aria-pressed=true] { color: var(--emerald); background: var(--surface); box-shadow: 0 2px 6px rgba(10, 48, 64, 0.10); }
+.city-map-search { width: min(100%, 340px); display: flex; align-items: center; gap: 10px; padding: 0 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--bg); color: var(--muted); }
 .city-map-search svg { flex-shrink: 0; }.city-map-search:focus-within { outline: 2px solid var(--blue); outline-offset: 2px; }
 .city-map-search input { width: 100%; min-width: 0; height: 40px; padding: 8px 0; border: 0; outline: none; background: transparent; color: var(--ink); font-size: 12px; line-height: 22px; }
 .city-map-search input:focus-visible { outline: none; }
@@ -79,52 +98,123 @@
 .city-map-feedback button { margin-inline-start: 8px; padding: 2px 8px; border: 1px solid currentColor; border-radius: 5px; background: transparent; font: inherit; }
 .city-map-loading { padding: 8px 20px; font-size: 12px; }
 
-/* Shared account layout: real city imagery, quiet surfaces and compact forms. */
+/* Shared account layout: architectural grid, mixed gradients, frosted card surfaces. */
 .account-access-page { min-height: calc(100svh - var(--site-header-height)); padding: 36px 0 64px; }
-.account-access-layout { max-width: 1040px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: 24px; align-items: start; }
-.account-access-layout.is-registration { max-width: 1200px; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); }
-.account-access-story { position: sticky; top: calc(var(--site-header-height) + 24px); min-height: 560px; height: min(680px, calc(100svh - var(--site-header-height) - 72px)); overflow: hidden; border-radius: 14px; isolation: isolate; background: #142936; color: #fff; }
-.account-access-photo-container { position: absolute; inset: 0; z-index: -2; }
-.account-access-photo { object-fit: cover; object-position: 38% center; }
-.account-access-shade { position: absolute; inset: 0; z-index: -1; background: linear-gradient(180deg, #0b202a70 0%, #0b202a99 30%, #0b202ae6 100%); }
-:root[data-theme=dark] .account-access-story { background: var(--surface); }
-:root[data-theme=dark] .account-access-shade { background: linear-gradient(180deg, #09090b9c 0%, #09090bc2 30%, #09090bf0 100%); }
+.account-access-layout { max-width: 1060px; display: grid; grid-template-columns: minmax(0, .96fr) minmax(0, 1.04fr); gap: 28px; align-items: start; }
+.account-access-layout.is-registration { max-width: 1200px; grid-template-columns: minmax(0, .82fr) minmax(0, 1.18fr); }
+.account-access-story {
+  position: sticky;
+  top: calc(var(--site-header-height) + 18px);
+  min-height: 560px;
+  height: min(680px, calc(100svh - var(--site-header-height) - 64px));
+  overflow: hidden;
+  border-radius: 24px;
+  border: 1px solid rgba(166, 242, 223, 0.22);
+  isolation: isolate;
+  background: #0b2d36;
+  color: #fff;
+  box-shadow: 0 24px 56px -22px rgba(8, 45, 58, 0.42);
+}
+.account-access-photo-container { position: absolute; inset: 0; z-index: -3; }
+.account-access-photo { object-fit: cover; object-position: 38% center; opacity: .34; }
+.account-access-shade {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  background:
+    radial-gradient(ellipse 68% 58% at 88% 15%, rgba(44, 212, 174, 0.30), transparent 62%),
+    radial-gradient(ellipse 60% 54% at 14% 85%, rgba(16, 134, 206, 0.28), transparent 62%),
+    linear-gradient(160deg, rgba(10, 48, 52, 0.88) 0%, rgba(10, 46, 62, 0.90) 55%, rgba(8, 30, 44, 0.95) 100%);
+}
+.account-access-grid-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    linear-gradient(rgba(173, 248, 222, 0.06) 1px, transparent 1px) center / 42px 42px,
+    linear-gradient(90deg, rgba(173, 248, 222, 0.06) 1px, transparent 1px) center / 42px 42px;
+  pointer-events: none;
+}
+:root[data-theme=dark] .account-access-story { background: #0c1820; }
+:root[data-theme=dark] .account-access-shade {
+  background:
+    radial-gradient(ellipse 68% 58% at 88% 15%, rgba(56, 210, 180, 0.22), transparent 62%),
+    radial-gradient(ellipse 60% 54% at 14% 85%, rgba(82, 196, 255, 0.18), transparent 62%),
+    linear-gradient(160deg, rgba(9, 17, 24, 0.90) 0%, rgba(10, 22, 30, 0.94) 100%);
+}
 .account-access-story-content { height: 100%; min-height: inherit; display: flex; flex-direction: column; justify-content: space-between; gap: 36px; padding: 34px; }
-.account-access-wordmark { font-size: 24px; line-height: 32px; font-weight: 700; letter-spacing: -.5px; }
-.account-access-wordmark > span { display: block; margin-top: 5px; color: #d6e1e7; font-size: 9px; line-height: 18px; letter-spacing: .1em; font-weight: 400; }
-.account-access-story-kicker { color: #c8dde8; font-size: 10px; line-height: 20px; letter-spacing: .06em; }
-.account-access-story h2 { margin: 14px 0 20px; color: #fff; font-size: clamp(27px, 2.7vw, 36px); line-height: 1.35; font-weight: 600; letter-spacing: -.035em; }
-.account-access-story p { margin: 0; color: #dbe5eb; font-size: 13px; line-height: 24px; }
-.account-access-story-footer { display: grid; gap: 6px; padding-top: 22px; border-top: 1px solid #ffffff40; }
-.account-access-story-footer span { color: #c7d7e0; font-size: 10px; line-height: 20px; }.account-access-story-footer strong { font-size: 12px; line-height: 22px; font-weight: 500; }
-.account-access-panel { min-width: 0; padding: 28px 36px 30px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
-.account-access-top { display: flex; justify-content: space-between; gap: 16px; margin-bottom: 34px; font-size: 11px; line-height: 20px; color: var(--muted); }.account-access-top a:hover { color: var(--blue); }.account-access-top > span { font-size: 9px; letter-spacing: .04em; }
-.account-access-panel .auth-panel { padding: 0; }.account-access-panel .auth-panel > .eyebrow { font-size: 9px; line-height: 18px; }
-.account-access-panel .auth-panel h1, .account-access-panel .registration-heading h1 { font-size: 30px; line-height: 42px; margin: 10px 0; letter-spacing: -.035em; }
-.account-access-panel .auth-intro { min-height: 44px; margin: 0 0 20px; font-size: 13px; line-height: 22px; }
-.account-access-panel .auth-mode-switch { padding: 0; gap: 0; margin-bottom: 26px; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: transparent; }
-.account-access-panel .auth-mode-switch a { display: grid; place-items: center; height: 42px; padding: 10px; font-size: 12px; line-height: 20px; border-radius: 0; }
-.account-access-panel .auth-mode-switch a[aria-current=page] { color: var(--blue); background: transparent; box-shadow: inset 0 -2px var(--blue); }
-.account-access-panel .auth-form label { margin-bottom: 20px; font-size: 12px; line-height: 20px; }
-.account-access-panel .auth-form input { margin-top: 7px; min-height: 46px; padding: 11px 12px; border-radius: 7px; font-size: 14px; line-height: 22px; background: var(--bg); }
-.account-access-panel .password-field input { padding-right: 64px; }.account-access-panel .password-field button { right: 8px; font-size: 11px; }
-.account-access-panel .auth-form .button, .account-access-panel .registration-submit .button { min-height: 46px; border-radius: 7px; padding: 12px 16px; box-shadow: none; font-size: 13px; line-height: 22px; }
-.account-access-panel .forgot-link { font-size: 11px; line-height: 22px; margin: -4px 0 20px; }
-.account-access-panel .auth-switch, .account-access-panel .registration-signin { margin: 24px 0 0; font-size: 12px; line-height: 22px; text-align: center; }
+.account-access-wordmark { font-size: 22px; line-height: 30px; font-weight: 700; letter-spacing: -.5px; }
+.account-access-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  backdrop-filter: blur(8px);
+  font-size: 16px;
+  font-weight: 800;
+}
+.account-access-wordmark > span:last-child { display: block; margin-top: 8px; color: #bde8df; font-size: 9px; line-height: 18px; letter-spacing: .12em; font-weight: 600; }
+.account-access-story-kicker { color: #9cecd7; font-size: 10px; line-height: 20px; letter-spacing: .1em; font-weight: 700; }
+.account-access-story h2 { margin: 12px 0 18px; color: #fff; font-size: clamp(27px, 2.7vw, 36px); line-height: 1.28; font-weight: 700; letter-spacing: -.035em; }
+.account-access-story p { margin: 0; color: #d6eaeb; font-size: 13px; line-height: 23px; }
+.account-access-highlights { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
+.account-access-highlights span {
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.09);
+  border: 1px solid rgba(196, 255, 236, 0.18);
+  color: #e4fbf6;
+  font-size: 11px;
+  font-weight: 500;
+}
+.account-access-story-footer { display: grid; gap: 6px; padding-top: 20px; border-top: 1px solid rgba(255, 255, 255, 0.22); }
+.account-access-story-footer span { color: #bde0dc; font-size: 10px; line-height: 20px; }.account-access-story-footer strong { font-size: 12px; line-height: 22px; font-weight: 600; }
+.account-access-panel {
+  min-width: 0;
+  padding: 30px 38px 34px;
+  border: 1px solid color-mix(in srgb, var(--emerald) 14%, var(--line));
+  border-radius: 24px;
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(16px);
+  box-shadow: 0 24px 64px -22px rgba(10, 48, 64, 0.14);
+}
+:root[data-theme=dark] .account-access-panel {
+  background: rgba(16, 24, 32, 0.90);
+  box-shadow: 0 24px 64px -20px rgba(0, 0, 0, 0.6);
+}
+.account-access-top { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 28px; font-size: 11px; line-height: 20px; color: var(--muted); }.account-access-top a:hover { color: var(--emerald); }.account-access-top > span { font-size: 9px; letter-spacing: .08em; font-weight: 700; padding: 4px 10px; border-radius: 999px; background: var(--soft); color: var(--emerald); }
+.account-access-panel .auth-panel { padding: 0; }.account-access-panel .auth-panel > .eyebrow { font-size: 9px; line-height: 18px; color: var(--emerald); }
+.account-access-panel .auth-panel h1, .account-access-panel .registration-heading h1 { font-size: 30px; line-height: 1.25; margin: 10px 0; letter-spacing: -.035em; font-weight: 800; }
+.account-access-panel .auth-intro { min-height: 44px; margin: 0 0 22px; font-size: 13px; line-height: 22px; }
+.account-access-panel .auth-mode-switch { padding: 4px; gap: 4px; margin-bottom: 24px; border: 1px solid var(--line); border-radius: 999px; background: var(--bg); }
+.account-access-panel .auth-mode-switch a { display: grid; place-items: center; height: 38px; padding: 8px 12px; font-size: 12px; line-height: 20px; border-radius: 999px; transition: background .18s, color .18s; }
+.account-access-panel .auth-mode-switch a[aria-current=page] { color: var(--emerald); background: var(--surface); box-shadow: 0 2px 8px rgba(10, 48, 64, 0.10); font-weight: 700; }
+:root[data-theme=dark] .account-access-panel .auth-mode-switch a[aria-current=page] { background: var(--soft); }
+.account-access-panel .auth-form label { margin-bottom: 18px; font-size: 12px; line-height: 20px; }
+.account-access-panel .auth-form input { margin-top: 7px; min-height: 46px; padding: 11px 14px; border-radius: 12px; font-size: 14px; line-height: 22px; background: var(--bg); }
+.account-access-panel .password-field input { padding-right: 64px; }.account-access-panel .password-field button { right: 8px; font-size: 11px; color: var(--emerald); }
+.account-access-panel .auth-form .button, .account-access-panel .registration-submit .button { min-height: 48px; border-radius: 999px; padding: 12px 20px; font-size: 13px; line-height: 22px; }
+.account-access-panel .forgot-link { font-size: 11px; line-height: 22px; margin: -4px 0 20px; color: var(--emerald); }
+.account-access-panel .auth-switch, .account-access-panel .registration-signin { margin: 22px 0 0; font-size: 12px; line-height: 22px; text-align: center; }
+.account-access-panel .auth-switch a, .account-access-panel .registration-signin a { color: var(--emerald); font-weight: 700; }
 .account-access-panel .auth-footnote { margin: 24px 0 0; padding-top: 20px; border-top: 1px solid var(--line); font-size: 10px; line-height: 20px; }
-.account-access-panel .google-signin .button { border-radius: 7px; min-height: 44px; font-size: 12px; }.account-access-panel .alert { font-size: 12px; line-height: 22px; }
-.account-access-panel .registration-heading { display: block; padding: 0; margin-bottom: 26px; }.account-access-panel .registration-heading .eyebrow { font-size: 9px; line-height: 18px; }
+.account-access-panel .google-signin .button { border-radius: 999px; min-height: 46px; font-size: 12px; }.account-access-panel .alert { font-size: 12px; line-height: 22px; border-radius: 12px; }
+.account-access-panel .registration-heading { display: block; padding: 0; margin-bottom: 24px; }.account-access-panel .registration-heading .eyebrow { font-size: 9px; line-height: 18px; color: var(--emerald); }
 .account-access-panel .registration-heading p { min-height: 44px; font-size: 13px; line-height: 22px; }
 .account-access-panel .registration-card { padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
-.account-access-panel .registration-fields { gap: 24px; }.account-access-panel .registration-role-options { gap: 12px; }
-.account-access-panel .registration-role-options > label { gap: 10px; padding: 15px 13px; border-radius: 8px; }
+.account-access-panel .registration-fields { gap: 22px; }.account-access-panel .registration-role-options { gap: 12px; }
+.account-access-panel .registration-role-options > label { gap: 10px; padding: 16px 14px; border-radius: 14px; transition: border-color .18s, background .18s; }
+.account-access-panel .registration-role-options > label.selected { border-color: var(--emerald); background: var(--soft); box-shadow: 0 0 0 1px var(--emerald); }
 .account-access-panel .registration-role-options > label > span { min-width: 0; overflow-wrap: anywhere; }
 .account-access-panel .registration-role-options strong { font-size: 13px; line-height: 22px; margin-bottom: 5px; }
 .account-access-panel .registration-role-options small { font-size: 11px; line-height: 20px; min-height: 60px; }
-.account-access-panel .registration-role-options input { margin-top: 3px; width: 16px; height: 16px; }
+.account-access-panel .registration-role-options input { margin-top: 3px; width: 16px; height: 16px; accent-color: var(--emerald); }
 .account-access-panel .registration-section { padding-top: 20px; }.account-access-panel .registration-section > legend, .account-access-panel .registration-role-choice > legend { margin-bottom: 15px; font-size: 13px; line-height: 22px; }
 .account-access-panel .registration-grid { gap: 18px 16px; }.account-access-panel .registration-grid > label { font-size: 12px; line-height: 20px; gap: 7px; }
-.account-access-panel .registration-grid input, .account-access-panel .registration-grid select { min-height: 44px; padding: 10px 12px; font-size: 13px; line-height: 22px; border-radius: 7px; }
+.account-access-panel .registration-grid input, .account-access-panel .registration-grid select { min-height: 46px; padding: 10px 14px; font-size: 13px; line-height: 22px; border-radius: 12px; }
 .account-access-panel .registration-grid small, .account-access-panel .registration-password-help small { font-size: 10px; line-height: 19px; }
 .account-access-panel .registration-password-help { gap: 6px; }.account-access-panel .registration-password-help button { font-size: 11px; line-height: 22px; }
 .account-access-panel .registration-identity { padding: 18px; border-radius: 8px; }.account-access-panel .registration-identity p { font-size: 12px; line-height: 22px; }

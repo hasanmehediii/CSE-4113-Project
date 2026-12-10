@@ -2,11 +2,13 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { civicNumber, civicText } from "@/lib/civic-i18n";
 import { useApp } from "./Providers";
 
 export default function Navbar() {
+  const pathname = usePathname();
   const { t, language, setLanguage, theme, setTheme, user, unreadNotifications, refreshNotifications } = useApp();
   const [open, setOpen] = useState(false);
   const navigation = useRef<HTMLElement>(null);
@@ -66,7 +68,7 @@ export default function Navbar() {
           <Image src="/logo.png" alt="" width={42} height={42} loading="eager" />
           <span>Dubsi<span className="brand-blue">Bhai</span><small>{t("Dhaka civic platform", "ঢাকার নাগরিক সেবা")}</small></span>
         </Link>
-        <div className="nav-links">{links.map(link => <Link key={link.href} href={link.href} onClick={() => setOpen(false)}>{link.text}</Link>)}</div>
+        <div className="nav-links">{links.map(link => <Link key={link.href} href={link.href} aria-current={pathname === link.href ? "page" : undefined} onClick={() => setOpen(false)}>{link.text}</Link>)}</div>
         <div className="nav-actions">
           <button type="button" className="language-toggle" onClick={() => setLanguage(language === "en" ? "bn" : "en")} aria-label={t("Switch to Bangla", "ইংরেজিতে দেখুন")}>
             <span lang="en" className={language === "en" ? "selected" : ""}>EN</span><span lang="bn" className={language === "bn" ? "selected" : ""}>বাংলা</span>

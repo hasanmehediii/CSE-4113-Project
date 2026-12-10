@@ -132,10 +132,10 @@ export const roadmap = [
 export const team = [
   {
     name: "Mehedi Hasan",
-    role: ["Quality assurance and bug fixes", "মান যাচাই ও ত্রুটি সংশোধন"],
+    role: ["System design, workflow & backend architecture", "সিস্টেম ডিজাইন, কর্মপ্রবাহ ও ব্যাকএন্ড আর্কিটেকচার"],
     description: [
-      "Manual workflow testing, reproducible bug reports, focused fixes and retesting.",
-      "অ্যাপের কার্যপ্রবাহ নিজে পরীক্ষা করা, পুনরুৎপাদনযোগ্য ত্রুটির প্রতিবেদন তৈরি, নির্দিষ্ট সমস্যা সমাধান এবং পুনরায় পরীক্ষা।",
+      "System design, end-to-end civic workflow design, and backend service architecture.",
+      "সিস্টেম ডিজাইন, নাগরিক সেবার সম্পূর্ণ কর্মপ্রবাহ পরিকল্পনা এবং ব্যাকএন্ড সেবার আর্কিটেকচার।",
     ],
   },
   {

@@ -548,20 +548,20 @@ test("empty admin analytics and search results follow the Bangla toggle", async 
   assert.ok(content().includes("এই অনুসন্ধানে এখনো কোনো তথ্য পাওয়া যায়নি।"));
 });
 
-test("landing hero switches artwork with the theme and localizes its description", async () => {
+test("landing hero renders 3D artwork, preserves action links across theme, and localizes its description", async () => {
   await mount(LandingHero);
   const illustration = document.querySelector<HTMLImageElement>(".hero-illustration-image");
   assert.ok(illustration);
-  assert.ok(illustration.src.includes(encodeURIComponent("/dhaka-waterlogging-light.webp")));
-  assert.match(illustration.alt, /photographs a flooded Dhaka street/);
+  assert.ok(illustration.src.includes(encodeURIComponent("/dubsibhai-3d-hero.png")));
+  assert.match(illustration.alt, /3D translucent water shield pin/);
   await act(async () => { document.querySelector<HTMLButtonElement>(".theme-toggle")!.click(); });
-  assert.ok(illustration.src.includes(encodeURIComponent("/dhaka-waterlogging-dark.webp")));
+  assert.equal(document.documentElement.dataset.theme, "dark");
   assert.equal(document.querySelector<HTMLAnchorElement>(".hero-primary-action")?.getAttribute("href"), "/complaints/new");
   assert.equal(document.querySelector<HTMLAnchorElement>(".hero-map-action")?.getAttribute("href"), "/#dhaka-map");
   await toggle();
   assert.ok(document.querySelector(".landing-hero")?.textContent?.includes("সুন্দর ঢাকা।"));
   assert.equal(document.querySelector(".hero-illustration-image"), illustration);
-  assert.match(illustration.alt, /জলাবদ্ধ রাস্তার ছবি তুলছেন/);
+  assert.match(illustration.alt, /ত্রিমাত্রিক প্রতীকী দৃশ্য/);
 });
 
 test("navbar menu, language and theme controls remain functional with keyboard dismissal", async () => {

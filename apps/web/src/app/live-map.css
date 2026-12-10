@@ -1,12 +1,13 @@
-.road-mode-bar { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 18px; border-bottom: 1px solid var(--line); background: var(--surface); }
-.road-mode-tabs { display: flex; gap: 5px; }
-.road-mode-tabs button { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; padding: 8px 15px; border: 1px solid transparent; border-radius: 10px; background: transparent; color: var(--muted); font: inherit; font-size: 13px; font-weight: 600; }
+.road-mode-bar { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 18px; border-bottom: 1px solid var(--line); background: linear-gradient(110deg, var(--wash-transparent-start), var(--wash-transparent-end)), var(--surface); }
+.road-mode-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+.road-mode-tabs button { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 38px; padding: 8px 16px; border: 1px solid transparent; border-radius: 999px; background: transparent; color: var(--muted); font: inherit; font-size: 13px; font-weight: 600; transition: background .18s, color .18s, border-color .18s; }
 .road-mode-tabs button svg { flex: none; }
-.road-mode-tabs button:hover { background: var(--soft); color: var(--ink); }
-.road-mode-tabs button[aria-pressed=true] { color: var(--button-ink); background: var(--blue); }
-.city-map-toolbar { background: color-mix(in srgb, var(--soft) 50%, var(--surface)); }
-.city-map-search { background: var(--surface); border-radius: 10px; }
-.city-map-panel-heading { background: linear-gradient(110deg, var(--soft), var(--surface)); }
+.road-mode-tabs button:hover { background: var(--surface); border-color: var(--line); color: var(--ink); }
+.road-mode-tabs button[aria-pressed=true] { color: #ffffff; background: linear-gradient(135deg, var(--emerald-deep) 0%, #096370 55%, var(--blue) 100%); box-shadow: 0 6px 16px -8px color-mix(in srgb, var(--emerald) 60%, transparent); }
+:root[data-theme=dark] .road-mode-tabs button[aria-pressed=true] { color: #061419; background: linear-gradient(135deg, #27caa9 0%, #3ab4f2 100%); }
+.city-map-toolbar { background: color-mix(in srgb, var(--soft) 45%, var(--surface)); }
+.city-map-search { background: var(--surface); border-radius: 999px; }
+.city-map-panel-heading { background: linear-gradient(110deg, var(--wash-transparent-start), var(--wash-transparent-end)), var(--surface); }
 .city-map-panel-tabs { margin: 0 12px; }
 .city-map-live-dot { width: 8px; height: 8px; box-shadow: 0 0 0 4px color-mix(in srgb, var(--green) 14%, transparent); }
 .city-map-empty > svg { width: 52px; height: 52px; padding: 12px; border-radius: 16px; background: var(--soft); color: var(--blue); }
