@@ -1,0 +1,13 @@
+# Frontend-only deploy of the Next.js app. The API and ML services are not
+# deployed to Netlify; set NEXT_PUBLIC_API_URL in the project's environment
+# variables once the backend is hosted.
+[build]
+  command = "npm run build"
+  # The Netlify Next.js runtime needs the publish directory to point at the
+  # Next.js build output, never at the base directory itself.
+  publish = ".next"
+
+[build.environment]
+  # Match the Node version used by CI and the frontend Docker image.
+  NODE_VERSION = "22"
+  NEXT_TELEMETRY_DISABLED = "1"
