@@ -75,8 +75,8 @@ export default function LandingHero() {
           <p className="hero-live-note">
             <span className="status-dot" aria-hidden="true" />
             {t(
-              "Free for residents · Live Dhaka road & drainage updates",
-              "বাসিন্দাদের জন্য বিনামূল্যে · ঢাকার রাস্তা ও ড্রেনের নিয়মিত তথ্য",
+              "Free for residents · Community-reported road & drain updates",
+              "বাসিন্দাদের জন্য বিনামূল্যে · এলাকাবাসীর দেওয়া রাস্তা ও ড্রেনের তথ্য",
             )}
           </p>
         </div>
@@ -111,10 +111,10 @@ export default function LandingHero() {
           </div>
 
           <div className="hero-float-badge hero-float-top" aria-hidden="true">
-            <span className="hero-badge-pill">{t("LIVE", "লাইভ")}</span>
+            <span className="hero-badge-pill">{t("MAP", "মানচিত্র")}</span>
             <div>
-              <strong>{t("Dhaka Road Watch", "ঢাকা সড়ক নজরদারি")}</strong>
-              <small>{t("Drains & waterlogging", "ড্রেন ও জলাবদ্ধতা")}</small>
+              <strong>{t("Community Road Watch", "এলাকার সড়ক নজরদারি")}</strong>
+              <small>{t("Reports & drain status", "অভিযোগ ও ড্রেনের অবস্থা")}</small>
             </div>
           </div>
 
