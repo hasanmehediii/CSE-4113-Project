@@ -36,22 +36,31 @@ async function csrf() {
 export function mediaUrl(url: string) {
   return url.startsWith("/media/") ? `${origin.replace(/\/api\/v1$/, "")}${url}` : url;
 }
-export function uploadImage(file: File): Promise<string> {
+function uploadFile<T extends { url: string }>(path: string, file: Blob, name: string, failure: string, timeout: number): Promise<T> {
   const request = mutations.then(async () => {
-    const body = new FormData(); body.set("file", file);
-    const send = async () => fetch(`${base}/media`, { method: "POST", credentials: "include", headers: { "X-CSRF-Token": await csrf() }, body, signal: AbortSignal.timeout(15000) });
+    const body = new FormData(); body.set("file", file, name);
+    const send = async () => fetch(`${base}${path}`, { method: "POST", credentials: "include", headers: { "X-CSRF-Token": await csrf() }, body, signal: AbortSignal.timeout(timeout) });
     let response = await send();
     let result = await response.json().catch(() => ({}));
     if (response.status === 403 && result.detail === "Invalid CSRF token") {
       csrfToken = null; response = await send();
       result = await response.json().catch(() => ({}));
     }
-    if (!response.ok) throw new ApiError(response.status, typeof result.detail === "string" ? result.detail : "Image upload failed");
-    if (typeof result.url !== "string" || !result.url.startsWith("/media/")) throw new Error("Image upload failed");
-    return result.url as string;
+    if (!response.ok) throw new ApiError(response.status, typeof result.detail === "string" ? result.detail : failure);
+    if (typeof result.url !== "string" || !result.url.startsWith("/media/")) throw new Error(failure);
+    return result as T;
   });
   mutations = request.catch(() => undefined);
   return request;
+}
+export async function uploadImage(file: Blob, name = file instanceof File ? file.name : "camera.jpg"): Promise<string> {
+  return (await uploadFile<{ url: string }>("/media", file, name, "Image upload failed", 15000)).url;
+}
+export interface VoiceNoteUpload { url: string; transcript: string | null; language: string | null; transcription_error: string | null }
+/** Stores the recording and transcribes it with the open-source Whisper model (CPU; up to a few minutes). */
+export function uploadVoiceNote(recording: Blob, language: "bn" | "en"): Promise<VoiceNoteUpload> {
+  const extension = recording.type.includes("mp4") ? "m4a" : recording.type.includes("ogg") ? "ogg" : "webm";
+  return uploadFile<VoiceNoteUpload>(`/media/voice?language=${language}`, recording, `voice-note.${extension}`, "Voice note upload failed", 240000);
 }
 export function mutate<T>(path: string, data?: unknown, method = "POST"): Promise<T> {
   const request = mutations.then(async () => {

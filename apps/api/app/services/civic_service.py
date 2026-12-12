@@ -491,6 +491,7 @@ def public_complaint(db, row, detail=False):
             "status",
             "created_at",
             "updated_at",
+            "voice_note",
         )
     }
     result["author_name"] = author.name if author else "Resident"
@@ -551,7 +552,7 @@ def incident_reports(db, report_id, limit=10, offset=0):
     return [{
         "id": row.id, "title": row.title, "description": row.description,
         "address": row.address, "latitude": row.latitude, "longitude": row.longitude,
-        "author_name": name, "created_at": row.created_at,
+        "author_name": name, "created_at": row.created_at, "voice_note": row.voice_note,
         "images": list(db.scalars(select(ComplaintImage.url).where(ComplaintImage.complaint_id == row.id))),
     } for row, name in rows]
 

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { after, afterEach, before, test } from "node:test";
-import { act, type ComponentType } from "react";
+import { act, StrictMode, type ComponentType } from "react";
 import { JSDOM } from "jsdom";
 import type { Root } from "react-dom/client";
 import { AppRouterContext } from "next/dist/shared/lib/app-router-context.shared-runtime";
@@ -29,6 +29,8 @@ let adminError = "";
 let emptyAdmin = false;
 let application: null | { status: string; review_note: string } = null;
 let submittedReport: Record<string, unknown> | null = null;
+let uploads: string[] = [];
+let voiceUpload: Record<string, unknown> = {};
 let predictionQuery = "";
 let roadStatusWeather = "live";
 let predictionFailures = 0;
@@ -103,6 +105,14 @@ before(async () => {
       adminMutation = { path, method: options.method, body: JSON.parse(String(options.body)) };
       return new Response(JSON.stringify(adminError ? { detail: adminError } : {}), { status: adminError ? 409 : 200 });
     }
+    if (path.endsWith("/media/voice") && options?.method === "POST") {
+      uploads.push(`voice?${url.searchParams}`);
+      return new Response(JSON.stringify({ url: "/media/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.webm", transcript: "Water is standing knee deep near the school gate", language: "en", transcription_error: null, ...voiceUpload }), { status: 201 });
+    }
+    if (path.endsWith("/media") && options?.method === "POST") {
+      uploads.push("photo");
+      return new Response(JSON.stringify({ url: `/media/${String(uploads.length).padStart(32, "b")}.jpg` }), { status: 201 });
+    }
     if (path.endsWith("/complaints") && options?.method === "POST") {
       submittedReport = JSON.parse(String(options.body));
       return new Response(JSON.stringify({ id: "created-report" }), { status: 201 });
@@ -162,6 +172,8 @@ afterEach(async () => {
   root = undefined;
   application = null;
   submittedReport = null;
+  uploads = [];
+  voiceUpload = {};
   predictionQuery = "";
   predictionFailures = 0;
   roadStatusWeather = "live";
@@ -176,6 +188,7 @@ afterEach(async () => {
   lineFixtures = false;
   authMutation = null;
   Reflect.deleteProperty(navigator, "geolocation");
+  Reflect.deleteProperty(navigator, "mediaDevices");
   changePreference("language", "en");
   changePreference("theme", "light");
   localStorage.clear();
@@ -237,16 +250,57 @@ test("complaint search categories and status options follow the toggle while kee
   assert.ok(content().includes("My original report description"));
 });
 
-test("new report fields, file picker and required-field feedback translate without losing a draft", async () => {
+function field<T extends HTMLElement = HTMLInputElement>(selector: string) { return document.querySelector<T>(selector)!; }
+function coordinate(name: string) { return document.querySelector<HTMLInputElement>(`input[name="${name}"]`)!; }
+/** Defines a browser API missing from JSDOM for one test. */
+function provide(t: { after(fn: () => void): void }, target: object, name: string, value: PropertyDescriptor) {
+  const original = Object.getOwnPropertyDescriptor(target, name);
+  Object.defineProperty(target, name, { configurable: true, ...value });
+  t.after(() => { if (original) Object.defineProperty(target, name, original); else Reflect.deleteProperty(target, name); });
+}
+async function typeInto(element: HTMLInputElement | HTMLTextAreaElement, value: string) {
+  const prototype = element instanceof dom.window.HTMLTextAreaElement ? dom.window.HTMLTextAreaElement.prototype : dom.window.HTMLInputElement.prototype;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(prototype, "value")!.set!.call(element, value);
+    element.dispatchEvent(new dom.window.Event("input", { bubbles: true }));
+  });
+}
+async function settle(ms = 30) { await act(async () => { await new Promise(resolve => setTimeout(resolve, ms)); }); }
+/** A device GPS that answers every request with the given fix. */
+function fakeGps(latitude = 23.77, longitude = 90.39) {
+  const requests: PositionCallback[] = [];
+  Object.defineProperty(navigator, "geolocation", { configurable: true, value: { getCurrentPosition(success: PositionCallback) {
+    requests.push(success);
+    setTimeout(() => success({ coords: { latitude, longitude } } as GeolocationPosition), 0);
+  } } });
+  return requests;
+}
+async function fillReport() {
+  await typeInto(field('input[name="title"]'), "Water overflowing near the school");
+  await typeInto(field('input[name="address"]'), "Dhanmondi Road 12");
+  await typeInto(field<HTMLTextAreaElement>('textarea[name="description"]'), "The drain has been overflowing since this morning.");
+  const category = field<HTMLSelectElement>('select[name="category_code"]');
+  await act(async () => { category.value = "blocked_drain"; category.dispatchEvent(new dom.window.Event("change", { bubbles: true })); });
+}
+async function publish() {
+  await act(async () => { field<HTMLFormElement>(".report-composer").dispatchEvent(new dom.window.Event("submit", { bubbles: true, cancelable: true })); });
+  await settle();
+}
+
+test("new report fields and required-field feedback translate without losing a draft; there is no file picker or image link", async () => {
   await mount(workspace.NewReport);
-  const input = document.querySelector<HTMLInputElement>('input[name="title"]')!;
-  assert.ok(input);
-  input.value = "My own report text";
+  const input = field('input[name="title"]');
+  await typeInto(input, "My own report text");
   await toggle();
   assert.equal(input.value, "My own report text");
   assert.ok(content().includes("ছোট একটি তথ্য। প্রয়োজনীয় পরিবর্তন।"));
-  assert.ok(content().includes("কোনো ছবি বাছাই করা হয়নি"));
-  const description = document.querySelector<HTMLTextAreaElement>('textarea[name="description"]')!;
+  assert.ok(content().includes("লিখতে না চাইলে বলুন"));
+  assert.ok(content().includes("ভয়েস নোট রেকর্ড করুন"));
+  assert.ok(content().includes("এখনই ছবি তুলুন"));
+  // Old photos cannot be chosen: no gallery/file input and no image links.
+  assert.equal(document.querySelector('.report-composer input[type="file"]'), null);
+  assert.equal(document.querySelector('textarea[name="images"]'), null);
+  const description = field<HTMLTextAreaElement>('textarea[name="description"]');
   await act(async () => { description.checkValidity(); });
   assert.equal(description.validationMessage, "এই ঘরটি পূরণ করুন।");
   await toggle();
@@ -255,77 +309,42 @@ test("new report fields, file picker and required-field feedback translate witho
   assert.equal(description.validationMessage, "Please fill out this field.");
 });
 
-function coordinate(name: string) { return document.querySelector<HTMLInputElement>(`input[name="${name}"]`)!; }
-async function clickReportMap(x = 400, y = 172.5) {
-  const canvas = document.querySelector<HTMLElement>(".report-map-canvas")!;
-  assert.ok(canvas.classList.contains("leaflet-container"));
-  await act(async () => { canvas.dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true, clientX: x, clientY: y })); });
-  await act(async () => { await new Promise(resolve => setTimeout(resolve, 20)); });
-}
-async function changeCoordinate(name: string, value: string) {
-  const input = coordinate(name);
-  await act(async () => {
-    Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, "value")!.set!.call(input, value);
-    input.dispatchEvent(new dom.window.Event("input", { bubbles: true }));
-    await new Promise(resolve => setTimeout(resolve, 30));
-  });
-}
-
-test("map clicks, pin dragging, manual coordinates and language switching keep the selected place", async () => {
+test("reports use only the device GPS: no map picking or manual coordinates, and the fix survives a language switch", async () => {
+  fakeGps();
   await mount(workspace.NewReport);
-  assert.equal(coordinate("latitude").value, "");
-  assert.equal(document.querySelector(".report-map-marker"), null);
-  await clickReportMap();
-  assert.ok(Math.abs(Number(coordinate("latitude").value) - 23.77) < .001);
-  assert.ok(Math.abs(Number(coordinate("longitude").value) - 90.39) < .001);
-  const marker = document.querySelector<HTMLElement>(".report-map-marker")!;
-  const canvas = document.querySelector<HTMLElement>(".report-map-canvas")!;
+  await settle();
+  assert.ok(content().includes("Current location captured"));
+  assert.equal(document.querySelector('input[name="latitude"]'), null);
+  assert.equal(document.querySelector(".report-coordinates"), null);
+  assert.equal(document.querySelector(".report-map-centre"), null);
+  const marker = document.querySelector<HTMLElement>(".report-map-marker");
   assert.ok(marker);
-  const beforeDrag = coordinate("longitude").value;
-  await act(async () => {
-    const down = new dom.window.MouseEvent("mousedown", { bubbles: true, button: 0, buttons: 1, clientX: 400, clientY: 170, view: dom.window as unknown as Window });
-    // Leaflet 1.x checks the legacy `which` property, which JSDOM leaves at 0.
-    Object.defineProperty(down, "which", { value: 1 });
-    marker.dispatchEvent(down);
-    canvas.dispatchEvent(new dom.window.MouseEvent("mousemove", { bubbles: true, buttons: 1, clientX: 420, clientY: 170 }));
-    canvas.dispatchEvent(new dom.window.MouseEvent("mousemove", { bubbles: true, buttons: 1, clientX: 450, clientY: 170 }));
-    await new Promise(resolve => setTimeout(resolve, 30));
-    canvas.dispatchEvent(new dom.window.MouseEvent("mouseup", { bubbles: true, button: 0, clientX: 450, clientY: 170 }));
-  });
-  assert.notEqual(coordinate("longitude").value, beforeDrag);
-  await changeCoordinate("latitude", "23.750123");
-  await changeCoordinate("longitude", "90.370456");
+  const canvas = field(".report-map-canvas");
+  const before = marker.style.transform;
+  await act(async () => { canvas.dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true, clientX: 470, clientY: 200 })); });
+  await settle();
+  assert.equal(document.querySelector<HTMLElement>(".report-map-marker")!.style.transform, before);
   await toggle();
-  assert.equal(coordinate("latitude").value, "23.750123");
-  assert.equal(coordinate("longitude").value, "90.370456");
-  assert.ok(content().includes("সঠিক জায়গা চিহ্নিত করুন"));
-  assert.ok(content().includes("জায়গা বাছাই করা হয়েছে"));
-  assert.equal(document.querySelector(".report-map-marker")?.getAttribute("aria-label"), "অভিযোগের নির্বাচিত স্থান। টেনে অবস্থান ঠিক করুন।");
-  assert.equal(document.querySelector(".report-map-canvas .leaflet-control-zoom-in")?.getAttribute("title"), "বড় করে দেখুন");
+  assert.ok(content().includes("আপনার বর্তমান অবস্থান"));
+  assert.ok(content().includes("বর্তমান অবস্থান নেওয়া হয়েছে"));
+  assert.equal(field(".report-map-canvas").getAttribute("aria-label"), "মানচিত্রে আপনার বর্তমান অবস্থান");
 });
 
-test("publishing requires an explicit valid location and sends the chosen pin with report details", async () => {
+test("publishing requires the current GPS location and sends it with the report details", async () => {
   await mount(workspace.NewReport);
-  const form = document.querySelector<HTMLFormElement>(".report-composer")!;
-  coordinate("title").value = "Water overflowing near the school";
-  coordinate("address").value = "Dhanmondi Road 12";
-  document.querySelector<HTMLTextAreaElement>('textarea[name="description"]')!.value = "The drain has been overflowing since this morning.";
-  document.querySelector<HTMLSelectElement>('select[name="category_code"]')!.value = "blocked_drain";
-  await act(async () => { form.dispatchEvent(new dom.window.Event("submit", { bubbles: true, cancelable: true })); });
+  await fillReport();
+  await publish();
   assert.equal(submittedReport, null);
-  assert.ok(content().includes("Choose a location on the map or enter valid Dhaka coordinates."));
+  assert.ok(content().includes("Allow location access and tap “Use my current location”."));
   assert.equal(document.activeElement, document.querySelector(".report-location"));
-  await clickReportMap(470, 200);
-  const latitude = Number(coordinate("latitude").value);
-  const longitude = Number(coordinate("longitude").value);
-  await act(async () => {
-    form.dispatchEvent(new dom.window.Event("submit", { bubbles: true, cancelable: true }));
-    await new Promise(resolve => setTimeout(resolve, 30));
-  });
+  fakeGps(23.751234, 90.375678);
+  await act(async () => { field<HTMLButtonElement>(".report-locate").click(); });
+  await settle();
+  await publish();
   assert.deepEqual(submittedReport, {
     kind: "complaint", title: "Water overflowing near the school", description: "The drain has been overflowing since this morning.",
     address: "Dhanmondi Road 12", category_code: "blocked_drain", road_id: null,
-    latitude, longitude, condition: "bad", images: [],
+    latitude: 23.751234, longitude: 90.375678, condition: "bad", images: [],
   });
   assert.equal(destination, "/complaints/created-report");
 });
@@ -339,41 +358,147 @@ test("the full composer preserves a separate-incident choice and evidence throug
     ]));
     return fallback(url, options);
   });
+  fakeGps();
   await mount(workspace.NewReport);
-  coordinate("title").value = "A genuinely separate blockage";
-  coordinate("address").value = "A different drain near the junction";
-  document.querySelector<HTMLTextAreaElement>('textarea[name="description"]')!.value = "This separate problem needs its own work assignment.";
-  const category = document.querySelector<HTMLSelectElement>('select[name="category_code"]')!;
+  await typeInto(field('input[name="title"]'), "A genuinely separate blockage");
+  await typeInto(field('input[name="address"]'), "A different drain near the junction");
+  await typeInto(field<HTMLTextAreaElement>('textarea[name="description"]'), "This separate problem needs its own work assignment.");
+  const category = field<HTMLSelectElement>('select[name="category_code"]');
   await act(async () => { category.value = "blocked_drain"; category.dispatchEvent(new dom.window.Event("change", { bubbles: true })); });
-  await clickReportMap();
-  const choices = document.querySelector<HTMLSelectElement>('select[name="incident_id"]')!;
+  await settle();
+  const choices = field<HTMLSelectElement>('select[name="incident_id"]');
   assert.equal(choices.required, true);
-  const separate = document.querySelector<HTMLInputElement>('input[name="separate_incident"]')!;
+  const separate = field('input[name="separate_incident"]');
   await act(async () => { separate.click(); });
   await toggle();
   assert.equal(separate.checked, true);
   assert.equal(category.value, "blocked_drain");
-  assert.equal(coordinate("title").value, "A genuinely separate blockage");
+  assert.equal(field('input[name="title"]').value, "A genuinely separate blockage");
   assert.ok(content().includes("আলাদা ঘটনা হিসেবে রাখুন"));
-  await act(async () => { document.querySelector(".report-composer")!.dispatchEvent(new dom.window.Event("submit", { bubbles: true, cancelable: true })); });
+  await publish();
   assert.equal((submittedReport as Record<string, unknown> | null)?.separate_incident, true);
   assert.equal((submittedReport as Record<string, unknown> | null)?.incident_id, undefined);
 });
 
-test("a delayed GPS result preserves a later map selection and coordinates outside Dhaka are rejected", async () => {
-  let gpsSuccess: PositionCallback | undefined;
-  Object.defineProperty(navigator, "geolocation", { configurable: true, value: { getCurrentPosition(success: PositionCallback) { gpsSuccess = success; } } });
-  await mount(workspace.NewReport);
-  await act(async () => { document.querySelector<HTMLButtonElement>(".report-locate")!.click(); });
-  await clickReportMap();
-  const selected = coordinate("latitude").value;
-  await act(async () => { gpsSuccess!({ coords: { latitude: 23.8, longitude: 90.4 } } as GeolocationPosition); });
-  assert.equal(coordinate("latitude").value, selected);
-  await changeCoordinate("latitude", "22.5");
-  await act(async () => { document.querySelector<HTMLFormElement>(".report-composer")!.dispatchEvent(new dom.window.Event("submit", { bubbles: true, cancelable: true })); });
+test("locations outside Dhaka are rejected and the report waits for a valid GPS fix", async () => {
+  const pending: PositionCallback[] = [];
+  Object.defineProperty(navigator, "geolocation", { configurable: true, value: { getCurrentPosition(success: PositionCallback) { pending.push(success); } } });
+  await mount(workspace.NewReport); // Asks for the location on open.
+  assert.equal(pending.length, 1);
+  assert.equal(field<HTMLButtonElement>(".report-locate").disabled, true); // One request at a time.
+  await act(async () => { pending[0]({ coords: { latitude: 22.5, longitude: 91.8 } } as GeolocationPosition); });
+  assert.ok(content().includes("Report locations must be within the Dhaka service area."));
+  await fillReport();
+  await publish();
   assert.equal(submittedReport, null);
-  assert.equal(document.querySelector(".report-map-marker"), null);
-  assert.ok(content().includes("Choose a location on the map or enter valid Dhaka coordinates."));
+  await act(async () => { field<HTMLButtonElement>(".report-locate").click(); });
+  await act(async () => { pending[1]({ coords: { latitude: 23.8, longitude: 90.4 } } as GeolocationPosition); });
+  await publish();
+  assert.equal((submittedReport as Record<string, unknown> | null)?.latitude, 23.8);
+});
+
+/** A browser microphone that records one WebM chunk. */
+function fakeMicrophone() {
+  const stopped: string[] = [];
+  class FakeRecorder {
+    static isTypeSupported(type: string) { return type === "audio/webm;codecs=opus"; }
+    state = "inactive"; mimeType: string; stream: { getTracks(): { stop(): void }[] };
+    ondataavailable: ((event: { data: Blob }) => void) | null = null; onstop: (() => void) | null = null;
+    constructor(stream: FakeRecorder["stream"], options?: { mimeType?: string }) { this.stream = stream; this.mimeType = options?.mimeType ?? "audio/webm"; }
+    start() { this.state = "recording"; }
+    stop() { this.state = "inactive"; this.ondataavailable?.({ data: new dom.window.Blob(["\x1a\x45\xdf\xa3voice"], { type: this.mimeType }) }); this.onstop?.(); }
+  }
+  Object.defineProperty(navigator, "mediaDevices", { configurable: true, value: { async getUserMedia(constraints: MediaStreamConstraints) {
+    return { getTracks: () => [{ stop: () => stopped.push(constraints.audio ? "microphone" : "camera") }] };
+  } } });
+  return { Recorder: FakeRecorder, stopped };
+}
+
+test("a voice note is transcribed into the title and description and attached to the report", async t => {
+  const { Recorder, stopped } = fakeMicrophone();
+  provide(t, globalThis, "MediaRecorder", { value: Recorder });
+  t.mock.property(globalThis, "Blob", dom.window.Blob);
+  t.mock.method(URL, "createObjectURL", () => "blob:voice-preview");
+  t.mock.method(URL, "revokeObjectURL", () => undefined);
+  fakeGps();
+  // Next.js runs effects twice in development (Strict Mode); the recording must survive that.
+  await mount(function StrictNewReport() { return <StrictMode><workspace.NewReport /></StrictMode>; });
+  await act(async () => { field<HTMLButtonElement>(".voice-note-start").click(); });
+  await settle();
+  assert.ok(content().includes("Recording… speak clearly in Bangla or English."));
+  await act(async () => { field<HTMLButtonElement>(".voice-note-stop").click(); });
+  await settle(60);
+  assert.deepEqual(uploads, ["voice?language=en"]);
+  assert.deepEqual(stopped, ["microphone"]);
+  assert.equal(field<HTMLTextAreaElement>('textarea[name="description"]').value, "Water is standing knee deep near the school gate");
+  assert.equal(field('input[name="title"]').value, "Water is standing knee deep near the school gate");
+  assert.equal(field<HTMLAudioElement>(".voice-note-preview").getAttribute("src"), "blob:voice-preview");
+  assert.ok(content().includes("Your words were added to the description."));
+  await typeInto(field('input[name="address"]'), "Dhanmondi Road 12");
+  const category = field<HTMLSelectElement>('select[name="category_code"]');
+  await act(async () => { category.value = "blocked_drain"; category.dispatchEvent(new dom.window.Event("change", { bubbles: true })); });
+  await publish();
+  assert.equal(submittedReport?.voice_note, "/media/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.webm");
+  assert.equal(submittedReport?.description, "Water is standing knee deep near the school gate");
+});
+
+test("without a transcript the recording still lets the report go through with no typed description", async t => {
+  const { Recorder } = fakeMicrophone();
+  provide(t, globalThis, "MediaRecorder", { value: Recorder });
+  t.mock.property(globalThis, "Blob", dom.window.Blob);
+  t.mock.method(URL, "createObjectURL", () => "blob:voice-preview");
+  t.mock.method(URL, "revokeObjectURL", () => undefined);
+  voiceUpload = { transcript: null, transcription_error: "Voice-to-text is unavailable right now. Your recording is attached; type a short description instead." };
+  fakeGps();
+  await mount(workspace.NewReport);
+  await toggle();
+  await act(async () => { field<HTMLButtonElement>(".voice-note-start").click(); });
+  await settle();
+  await act(async () => { field<HTMLButtonElement>(".voice-note-stop").click(); });
+  await settle(60);
+  assert.deepEqual(uploads, ["voice?language=bn"]);
+  assert.ok(content().includes("এই মুহূর্তে কথা থেকে লেখা তৈরি করা যাচ্ছে না।"));
+  const description = field<HTMLTextAreaElement>('textarea[name="description"]');
+  assert.equal(description.required, false);
+  await typeInto(field('input[name="title"]'), "Blocked drain");
+  await typeInto(field('input[name="address"]'), "Dhanmondi Road 12");
+  const category = field<HTMLSelectElement>('select[name="category_code"]');
+  await act(async () => { category.value = "blocked_drain"; category.dispatchEvent(new dom.window.Event("change", { bubbles: true })); });
+  await publish();
+  assert.equal(submittedReport?.description, "");
+  assert.equal(submittedReport?.voice_note, "/media/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.webm");
+});
+
+test("photos come only from the live camera, carry the GPS fix and are uploaded with the report", async t => {
+  const { stopped } = fakeMicrophone();
+  t.mock.property(globalThis, "Blob", dom.window.Blob);
+  t.mock.method(URL, "createObjectURL", () => "blob:photo-preview");
+  t.mock.method(URL, "revokeObjectURL", () => undefined);
+  const video = dom.window.HTMLVideoElement.prototype;
+  provide(t, video, "videoWidth", { get: () => 1920 });
+  provide(t, video, "videoHeight", { get: () => 1080 });
+  provide(t, video, "play", { value: async () => undefined });
+  const canvas = dom.window.HTMLCanvasElement.prototype;
+  const drawn: number[][] = [];
+  provide(t, canvas, "getContext", { value: () => ({ drawImage: (_: unknown, x: number, y: number, width: number, height: number) => drawn.push([x, y, width, height]) }) });
+  provide(t, canvas, "toBlob", { value: (callback: BlobCallback) => callback(new dom.window.Blob(["\xff\xd8\xffjpeg"], { type: "image/jpeg" })) });
+  fakeGps(23.7601, 90.3802);
+  await mount(workspace.NewReport);
+  await act(async () => { field<HTMLButtonElement>(".camera-open").click(); });
+  await settle();
+  assert.ok(document.querySelector("video.camera-preview"));
+  await act(async () => { field<HTMLButtonElement>(".camera-shutter").click(); });
+  await settle(60);
+  assert.deepEqual(drawn, [[0, 0, 1600, 900]]); // Downscaled to at most 1600 px.
+  assert.deepEqual(stopped, ["camera"]); // The camera is released after the shot.
+  assert.equal(document.querySelectorAll(".report-photo-list img").length, 1);
+  assert.ok(field(".report-photo-list small").textContent!.includes("23.7601, 90.3802"));
+  await fillReport();
+  await publish();
+  assert.deepEqual(uploads, ["photo"]);
+  assert.deepEqual(submittedReport?.images, ["/media/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb1.jpg"]);
+  assert.equal(submittedReport?.latitude, 23.7601);
+  assert.equal(submittedReport?.longitude, 90.3802);
 });
 
 test("worker application form translates its labels and approval guidance", async () => {

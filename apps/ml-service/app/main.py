@@ -8,6 +8,7 @@ from fastapi.responses import FileResponse
 from app.api.classify import router as classify_router
 from app.api.health import router
 from app.api.road_risk import router as road_risk_router
+from app.api.speech import router as speech_router
 from app.core.config import get_settings
 from app.core.diagnostics import describe_load_failure
 from app.models.classifier import ComplaintClassifier
@@ -45,6 +46,7 @@ app = FastAPI(
 app.include_router(router)
 app.include_router(classify_router)
 app.include_router(road_risk_router)
+app.include_router(speech_router)
 
 
 @app.get("/", include_in_schema=False)
