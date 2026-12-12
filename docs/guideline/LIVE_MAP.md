@@ -80,7 +80,7 @@ Missing or incompatible road-risk weights produce 503 for prediction while compl
 
 ## Generate and train
 
-The Windows ML launcher and complete local Docker stack train missing road-risk weights automatically. To generate/retrain explicitly:
+The Windows ML launcher and complete local Docker stack train missing road-risk weights automatically, and retrain weights built for an older road mapping (the old file is kept as `*.stale`). To generate/retrain explicitly:
 
 ```powershell
 cd apps/ml-service

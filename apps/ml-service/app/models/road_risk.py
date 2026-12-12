@@ -21,6 +21,10 @@ LEGACY_HORIZON_MESSAGE = (
 )
 
 
+class StaleMappingError(ValueError):
+    """The artifact was trained for a different road catalog or segment mapping."""
+
+
 def features(at: datetime, rainfall_mm: float, road: dict) -> list[float]:
     local = at.astimezone(DHAKA)
     hour = local.hour + local.minute / 60
@@ -43,7 +47,7 @@ class RoadRiskModel:
         self.supported_horizons = (30, 60, 120) if self.format == 2 else (60,)
         if self.format == 2:
             if set(self.road_segments) != {road["id"] for road in CATALOG}:
-                raise ValueError("Artifact mapping does not match the current map catalog")
+                raise StaleMappingError("Artifact mapping does not match the current map catalog")
             if any(not ids or not set(ids) <= set(self.profiles) for ids in self.road_segments.values()):
                 raise ValueError("Artifact contains unknown or empty segment mappings")
             # A model saved before a mapping correction would keep serving the old segments.
@@ -51,7 +55,7 @@ class RoadRiskModel:
             changed = sorted(road for road, ids in current.items()
                              if set(ids) != set(self.road_segments.get(road, ())))
             if changed:
-                raise ValueError(
+                raise StaleMappingError(
                     f"Artifact segment mapping differs from {SEGMENT_MAPPING.name} for "
                     f"{', '.join(changed)}; retrain so these roads use the current segments"
                 )
