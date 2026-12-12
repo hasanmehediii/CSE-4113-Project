@@ -33,7 +33,12 @@ docker compose --project-directory infra -f infra/docker-compose.local.yml resta
 
 Rebuild the ML image after changing the input CSVs or mapping, since those are copied into
 the image. Application code is mounted during local development. Existing weights are
-preserved on ordinary startup; a populated model volume is not retrained silently.
+preserved on ordinary startup. The one exception: if the saved road-risk model was trained
+for an older road catalog or segment mapping (for example after pulling new corridors), the
+ML service would refuse it and every road prediction would return 503. Startup
+(`python -m app.ensure_road_risk_model`, used by Docker and `run.ps1`) then keeps the old
+file as `road-risk.joblib.stale`, retrains from the checked-in data and logs why. Any other
+incompatible artifact is reported and left untouched.
 The complaint classifier is a separate artifact and is not replaced by these commands.
 
 The old generator remains available explicitly:
@@ -105,7 +110,9 @@ The trained artifact stores the road-to-segment assignment it was trained with. 
 the ML service compares it with `dhaka-road-segment-mapping.json`; if any road differs, the
 model is refused and road-risk endpoints return 503 naming the changed roads. After editing
 the mapping, retrain (in Docker, use the retraining command above) and restart ML. This stops
-a persisted model volume from silently serving an outdated mapping.
+a persisted model volume from silently serving an outdated mapping. The local Docker stack and
+`run.ps1` do this retraining automatically on the next start, and the local ML healthcheck
+fails until the road-risk model is loaded.
 The display shapes now use checked-in OpenStreetMap geometry (see [map geometry](LIVE_MAP.md#road-catalog-and-geometry));
 updating those shapes does not make the synthetic dataset geographically observed.
 
