@@ -113,8 +113,19 @@ data. No `down -v` is needed for upgrades.
    submits a pending application with the account. Open the verification link
    from Mailpit, then sign in with email or phone + password. Pending applicants
    land on their application-status page; worker tools require mayor approval.
-3. Open **Report an issue**. Enter a precise Dhaka location or choose a catalogued
-   road. Upload an optional JPEG/PNG/WebP (max 5 MB) or supply HTTPS image links.
+3. Open **Report an issue** (on a phone for the camera and GPS). The page asks for the
+   device location when it opens: reports are filed only from the current GPS position
+   inside Dhaka; there is no map pin or manual coordinate entry. Choosing a catalogued
+   road only links the report to it.
+   - **Voice note (optional):** tap **Record a voice note** and speak in Bangla or English
+     (up to 2 minutes). The recording is transcribed by the open-source Whisper model in
+     the ML service and fills the title and description, which can be edited. With a
+     voice note the typed description is optional, so the report still goes through if
+     transcription is unavailable. The recording is attached and playable on the report.
+   - **Photo (optional, up to 5):** tap **Take a photo now**. Photos come only from the
+     live camera (no gallery, file upload or image links, also enforced by the API), and
+     each one fixes the GPS position at the moment it is taken. Browsers allow the camera,
+     microphone and GPS only on `https://` or `http://localhost`.
 4. View **My contributions** for reports and the points ledger. A report earns 1 point
    only after 5 verified citizens or 3 approved workers confirm it on its detail page.
 5. Existing citizens can still apply under **Become a worker**. Worker signups have

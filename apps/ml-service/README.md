@@ -39,6 +39,22 @@ uv run python -m app.train
 
 ## API
 
+### Speech to text (voice-note complaints)
+
+`POST /speech/transcribe?language=bn|en` takes a recorded voice note as the raw request body
+(WebM/Opus, Ogg, MP4/M4A or WAV, at most 10 MB and 120 seconds) and returns
+`{"text", "language", "duration_seconds", "engine"}`. The core API calls it from
+`POST /api/v1/media/voice`; browsers never call the ML service directly.
+
+Transcription uses [faster-whisper](https://github.com/SYSTRAN/faster-whisper) (MIT), an
+offline CPU build of OpenAI's open-source Whisper model, so recordings never leave the
+DubsiBhai services. The model (`ML_WHISPER_MODEL`, default `small`, about 480 MB, Bangla and
+English) downloads once into `weights/whisper` on the first voice note; in Docker that is
+the persistent model volume. `base` is faster but much weaker in Bangla. A ~10 second note
+takes a few seconds on a laptop CPU after the model is loaded. Undecodable or overlong audio
+returns 422; a missing model or download failure returns 503, and the core API then keeps
+the recording and asks the reporter to type a short description.
+
 ### Interactive notebook
 
 Open [classifier_experiments.ipynb](notebooks/classifier_experiments.ipynb) to test the

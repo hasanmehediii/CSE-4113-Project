@@ -138,6 +138,8 @@ class Complaint(Base):
     longitude: Mapped[float] = mapped_column(Float)
     condition: Mapped[str] = mapped_column(String(10), default="bad")
     status: Mapped[str] = mapped_column(String(30), default="open")
+    # Recorded voice note (/media/<id>.webm|ogg|m4a|wav); its transcript fills the description.
+    voice_note: Mapped[str | None] = mapped_column(String(64))
     # Set on the incident when 5 citizens or 3 workers confirm it; reporters then earn points.
     verified_at: Mapped[int | None] = mapped_column(BigInteger)
     created_at: Mapped[int] = mapped_column(BigInteger, default=now)

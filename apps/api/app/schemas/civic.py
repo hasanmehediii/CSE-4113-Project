@@ -2,7 +2,9 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from app.utilities.validation import image_link
+from app.utilities.validation import image_link, uploaded_image, uploaded_voice_note
+
+VOICE_NOTE_ONLY = "Voice note attached."
 
 
 class Input(BaseModel):
@@ -21,20 +23,30 @@ class ComplaintInput(LocationInput):
     category_code: str = Field(min_length=1, max_length=40)
     kind: Literal["complaint", "road_update"] = "complaint"
     title: str = Field(min_length=5, max_length=180)
-    description: str = Field(min_length=10, max_length=5000)
+    # Optional when a voice note is attached; its transcript normally fills it.
+    description: str = Field(default="", max_length=5000)
     address: str = Field(min_length=3, max_length=300)
     condition: Literal["bad", "good", "unknown"] = "bad"
     images: list[str] = Field(default_factory=list, max_length=5)
+    voice_note: str | None = Field(default=None, max_length=64)
 
     @field_validator("images")
     @classmethod
     def clean_images(cls, values):
-        if any(len(v) > 2048 for v in values):
-            raise ValueError("Image URL is too long")
-        return list(dict.fromkeys(image_link(v) for v in values))
+        return list(dict.fromkeys(uploaded_image(v) for v in values))
+
+    @field_validator("voice_note")
+    @classmethod
+    def clean_voice_note(cls, value):
+        return uploaded_voice_note(value) if value else None
 
     @model_validator(mode="after")
     def complaint_condition(self):
+        if len(self.description) < 10:
+            if not self.voice_note:
+                raise ValueError("Describe the problem in at least 10 characters or attach a voice note")
+            if not self.description:
+                self.description = VOICE_NOTE_ONLY
         if self.kind == "complaint" and self.condition != "bad":
             raise ValueError("Complaints describe bad conditions; use road_update for good/unknown")
         if self.incident_id and self.separate_incident:

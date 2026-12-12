@@ -1,3 +1,4 @@
+import mimetypes
 from pathlib import Path
 
 from fastapi import FastAPI
@@ -24,6 +25,9 @@ app.add_middleware(
     allow_headers=["Content-Type", "X-CSRF-Token"],
 )
 app.include_router(router)
+# Serve recorded voice notes as audio so browsers can play them.
+for extension, media_type in ((".webm", "audio/webm"), (".ogg", "audio/ogg"), (".m4a", "audio/mp4"), (".wav", "audio/wav")):
+    mimetypes.add_type(media_type, extension)
 app.mount("/media", StaticFiles(directory=settings.media_directory, check_dir=False), name="media")
 
 

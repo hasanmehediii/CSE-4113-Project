@@ -80,3 +80,29 @@
   .report-section-heading h2 { font-size: 1.1rem; }
   .report-section-icon { display: none; }
 }
+
+/* Voice notes: speak instead of typing; Whisper fills the description. */
+.report-voice { display: grid; gap: 6px; margin-bottom: 16px; padding: 14px 16px; border: 1px dashed var(--blue); border-radius: 14px; background: var(--soft); }
+.report-voice > small { color: var(--muted); font-size: .8rem; line-height: 1.5; }
+.voice-note { display: grid; gap: 8px; margin-top: 4px; }
+.voice-note-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.voice-note-controls .button { display: inline-flex; align-items: center; gap: 8px; }
+.voice-note-stop { background: #c0392b; border-color: #c0392b; }
+.voice-note-dot { width: 10px; height: 10px; border-radius: 50%; background: #fff; animation: voice-note-pulse 1s ease-in-out infinite; }
+@keyframes voice-note-pulse { 50% { opacity: .3; } }
+@media (prefers-reduced-motion: reduce) { .voice-note-dot { animation: none; } }
+.voice-note-status { margin: 0; font-size: .82rem; color: var(--muted); }
+.voice-note-preview, .civic-voice-note audio, audio.civic-voice-note { width: 100%; max-width: 420px; }
+.civic-voice-note { display: grid; gap: 6px; margin: 0 0 14px; font-size: .85rem; color: var(--muted); }
+
+/* In-app camera: the only way to add a report photo. */
+.camera-capture { display: grid; gap: 10px; margin-bottom: 12px; }
+.camera-open { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.camera-live { display: grid; gap: 10px; }
+.camera-preview { width: 100%; max-height: 60vh; border-radius: 14px; background: #000; object-fit: cover; }
+.camera-actions { display: flex; gap: 10px; }
+.camera-shutter { flex: 1; }
+.report-photo-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; margin: 0 0 10px; padding: 0; list-style: none; }
+.report-photo-list li { display: grid; gap: 4px; }
+.report-photo-list img { width: 100%; aspect-ratio: 4 / 3; border-radius: 10px; border: 1px solid var(--line); object-fit: cover; }
+.report-photo-list small { color: var(--muted); font-size: .72rem; }

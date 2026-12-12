@@ -1,14 +1,27 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { useCivicLocale } from "@/hooks/useCivicLocale";
 import { mutate, uploadImage } from "@/lib/api-client";
 import { message, useResource, type Category, type Complaint, type Road } from "@/lib/civic";
 import { isDhakaLocation, parseReportLocation, type ReportLocation } from "@/lib/report-location";
-import { CivicShell, CivicForm, CivicFileInput, Feedback } from "./CivicUI";
+import { CivicShell, CivicForm, Feedback } from "./CivicUI";
 import LocationPicker from "./map/LocationPicker";
 import IncidentChoice from "./IncidentChoice";
+import VoiceNoteRecorder from "./VoiceNoteRecorder";
+import CameraCapture, { type CapturedPhoto } from "./CameraCapture";
+
+const MAX_PHOTOS = 5;
+const NEED_LOCATION = "Allow location access and tap \u201cUse my current location\u201d. Reports are filed from where you are standing.";
+
+/** First words of a transcript, cut at a word boundary, as a suggested title. */
+function titleFrom(text: string) {
+  const clean = text.replace(/\s+/g, " ").trim();
+  if (clean.length <= 80) return clean;
+  const cut = clean.slice(0, 80);
+  return `${cut.slice(0, Math.max(cut.lastIndexOf(" "), 40))}…`;
+}
 
 function ReportIcon({ type }: { type: "report" | "road" | "pin" | "photo" }) {
   return <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -20,7 +33,7 @@ function ReportIcon({ type }: { type: "report" | "road" | "pin" | "photo" }) {
 }
 
 export default function ReportComposer() {
-  const { tr, label, number } = useCivicLocale();
+  const { tr, label, number, language } = useCivicLocale();
   const categories = useResource<Category[]>("/categories");
   const roads = useResource<Road[]>("/map/roads");
   const [kind, setKind] = useState("complaint");
@@ -31,69 +44,94 @@ export default function ReportComposer() {
   const [locating, setLocating] = useState(false);
   const [error, setError] = useState("");
   const [locationError, setLocationError] = useState("");
-  const [manualOpen, setManualOpen] = useState(false);
+  const [title, setTitle] = useState("");
+  const [description, setDescription] = useState("");
+  const [voiceNote, setVoiceNote] = useState<string | null>(null);
+  const [voiceBusy, setVoiceBusy] = useState(false);
+  const [photos, setPhotos] = useState<CapturedPhoto[]>([]);
   const locationPanel = useRef<HTMLElement>(null);
   const alive = useRef(true);
   const locationRevision = useRef(0);
   const router = useRouter();
   const point = parseReportLocation(position.latitude, position.longitude);
+  const photosRef = useRef(photos);
+  useEffect(() => { photosRef.current = photos; }, [photos]);
 
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
+  useEffect(() => () => photosRef.current.forEach(photo => URL.revokeObjectURL(photo.preview)), []);
 
-  function selectLocation(next: ReportLocation, road = "") {
-    locationRevision.current += 1;
+  function selectLocation(next: ReportLocation) {
     setPosition({ latitude: next.latitude.toFixed(6), longitude: next.longitude.toFixed(6) });
-    setRoadId(road);
     setLocationError("");
   }
 
-  function locate() {
-    if (!navigator.geolocation) { setLocationError("Your browser does not support location access."); return; }
+  /** The device's current GPS fix, the only accepted report location. */
+  const currentPosition = useCallback(() => new Promise<ReportLocation>((resolve, reject) => {
+    if (!navigator.geolocation) { reject(new Error("Your browser does not support location access.")); return; }
+    navigator.geolocation.getCurrentPosition(result => {
+      const next = { latitude: result.coords.latitude, longitude: result.coords.longitude };
+      if (isDhakaLocation(next)) resolve(next);
+      else reject(new Error("Report locations must be within the Dhaka service area."));
+    }, () => reject(new Error("Location access failed. Allow location access in your browser settings, then try again.")),
+    { timeout: 15000, enableHighAccuracy: true, maximumAge: 0 });
+  }), []);
+
+  const locate = useCallback(async () => {
     const revision = ++locationRevision.current;
     setLocating(true);
     setLocationError("");
-    navigator.geolocation.getCurrentPosition(result => {
-      if (!alive.current) return;
-      setLocating(false);
-      // A delayed GPS response must not overwrite a pin the user just chose.
-      if (revision !== locationRevision.current) return;
-      const next = { latitude: result.coords.latitude, longitude: result.coords.longitude };
-      if (isDhakaLocation(next)) selectLocation(next);
-      else setLocationError("Report locations must be within the Dhaka service area.");
-    }, () => {
-      if (!alive.current) return;
-      setLocating(false);
-      if (revision === locationRevision.current) setLocationError("Location access failed. Pick a place on the map or enter coordinates.");
-    }, { timeout: 10000, enableHighAccuracy: true, maximumAge: 30000 });
+    try {
+      const next = await currentPosition();
+      // A slower, older request must not overwrite a newer fix (for example from a photo).
+      if (alive.current && revision === locationRevision.current) selectLocation(next);
+      return next;
+    } catch (cause) {
+      if (alive.current && revision === locationRevision.current) setLocationError(message(cause));
+      throw cause;
+    } finally { if (alive.current && revision === locationRevision.current) setLocating(false); }
+  }, [currentPosition]);
+
+  // Ask for the location as soon as the form opens.
+  useEffect(() => {
+    const request = setTimeout(() => void locate().catch(() => undefined), 0);
+    return () => clearTimeout(request);
+  }, [locate]);
+
+  function addPhoto(photo: CapturedPhoto) {
+    setPhotos(previous => [...previous, photo].slice(0, MAX_PHOTOS));
+  }
+  function removePhoto(index: number) {
+    setPhotos(previous => {
+      URL.revokeObjectURL(previous[index].preview);
+      return previous.filter((_, position) => position !== index);
+    });
   }
 
-  function enterCoordinate(key: "latitude" | "longitude", value: string) {
-    locationRevision.current += 1;
-    setPosition(previous => ({ ...previous, [key]: value }));
-    setRoadId("");
-    setLocationError("");
-  }
+  const applyTranscript = useCallback((text: string) => {
+    setDescription(previous => previous.trim() ? `${previous.trim()}\n${text}` : text);
+    setTitle(previous => previous.trim() ? previous : titleFrom(text));
+  }, []);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy) return;
     if (!point) {
-      setLocationError("Choose a location on the map or enter valid Dhaka coordinates.");
+      setLocationError(NEED_LOCATION);
       locationPanel.current?.focus();
       return;
     }
+    if (voiceBusy) { setError("Wait for your voice note to finish converting to text."); return; }
     const data = new FormData(event.currentTarget);
     setBusy(true);
     setError("");
     try {
-      const links = String(data.get("images") || "").split("\n").map(value => value.trim()).filter(Boolean);
-      const file = data.get("photo");
-      if (links.length + (file instanceof File && file.size ? 1 : 0) > 5) throw new Error("Add at most 5 images in total.");
-      if (file instanceof File && file.size) links.push(await uploadImage(file));
+      const images: string[] = [];
+      for (const photo of photos) images.push(await uploadImage(photo.blob, "camera.jpg"));
       const row = await mutate<Complaint>("/complaints", {
-        kind, title: data.get("title"), description: data.get("description"), address: data.get("address"),
+        kind, title: title.trim(), description: description.trim(), address: data.get("address"),
         category_code: data.get("category_code"), road_id: roadId || null, ...point,
-        condition: kind === "complaint" ? "bad" : data.get("condition"), images: links,
+        condition: kind === "complaint" ? "bad" : data.get("condition"), images,
+        ...(voiceNote && { voice_note: voiceNote }),
         ...(data.get("incident_id") && { incident_id: data.get("incident_id") }),
         ...(data.get("separate_incident") && { separate_incident: true }),
       });
@@ -103,12 +141,7 @@ export default function ReportComposer() {
   }
 
   return <CivicShell title={tr("A small report. A useful change.")} intro={tr("Tell your community what is happening. Related complaints share one incident. You earn 1 point when 5 verified citizens or 3 approved workers confirm your report. False reports can forfeit your points and get your account blocked.")}>
-    <CivicForm className="civic-form report-composer" onSubmit={submit} onInvalidCapture={event => {
-      if (event.target instanceof HTMLElement) {
-        const details = event.target.closest<HTMLDetailsElement>(".report-coordinates");
-        if (details) { details.open = true; setManualOpen(true); }
-      }
-    }}>
+    <CivicForm className="civic-form report-composer" onSubmit={submit}>
       <fieldset className="report-layout" disabled={busy}>
         <section className="report-panel report-details" aria-labelledby="report-details-title">
           <div className="report-section-heading"><span className="report-step">{number(1)}</span><div><h2 id="report-details-title">{tr("Tell us what happened")}</h2><p>{tr("A few details help the right team take action.")}</p></div></div>
@@ -119,45 +152,42 @@ export default function ReportComposer() {
               <span><strong>{tr(type === "complaint" ? "Civic complaint" : "Road update")}</strong><small>{tr(type === "complaint" ? "Flag a problem to be fixed" : "Share the latest road condition")}</small></span>
             </label>)}
           </div></fieldset>
-          <label>{tr("Short title")}<input name="title" required minLength={5} maxLength={180} placeholder={tr("Water overflowing on Dhanmondi Road 12")} /></label>
+          <div className="report-voice"><strong>{tr("Rather speak than type?")}</strong><small>{tr("Record a voice note. It is converted to text with open-source speech recognition, and the recording is attached to your report.")}</small>
+            <VoiceNoteRecorder disabled={busy} onRecording={setVoiceNote} onTranscript={applyTranscript} onBusy={setVoiceBusy} /></div>
+          <label>{tr("Short title")}<input name="title" required minLength={5} maxLength={180} value={title} onChange={event => setTitle(event.target.value)} placeholder={tr("Water overflowing on Dhanmondi Road 12")} /></label>
           <div className={kind === "road_update" ? "report-field-pair" : undefined}>
             <label>{tr("Category")}<select name="category_code" required defaultValue="" onChange={event => setCategoryCode(event.target.value)}><option value="" disabled>{tr("Select a category")}</option>{categories.data?.map(category => <option key={category.code} value={category.code}>{label(category.code, category.label)}</option>)}</select></label>
             {kind === "road_update" && <label>{tr("Observed condition")}<select name="condition"><option value="bad">{tr("Bad")}</option><option value="good">{tr("Good")}</option><option value="unknown">{tr("Unknown")}</option></select></label>}
           </div>
-          <label>{tr("What did you observe?")}<textarea name="description" required minLength={10} maxLength={5000} rows={4} placeholder={tr("Describe the problem, when you noticed it, and who is affected.")} /></label>
+          <label>{tr("What did you observe?")}{voiceNote && <span className="report-optional">{tr("Optional with a voice note")}</span>}<textarea name="description" required={!voiceNote} minLength={voiceNote ? undefined : 10} maxLength={5000} rows={4} value={description} onChange={event => setDescription(event.target.value)} placeholder={tr("Describe the problem, when you noticed it, and who is affected.")} /></label>
           <label>{tr("Street / landmark")}<input name="address" required minLength={3} maxLength={300} placeholder={tr("Road, area, or a nearby landmark")} /></label>
           <Feedback error={categories.error} retry={() => void categories.reload()} />
         </section>
 
         <section className="report-panel report-location" aria-labelledby="report-location-title" tabIndex={-1} ref={locationPanel}>
-          <div className="report-section-heading"><span className="report-step">{number(2)}</span><div><h2 id="report-location-title">{tr("Pin the exact spot")}</h2><p id="report-map-help">{tr("Click the map to drop a pin. Drag it to adjust.")}</p></div><span className="report-section-icon"><ReportIcon type="pin" /></span></div>
-          <LocationPicker value={point} onChange={selectLocation} onError={setLocationError} disabled={busy} />
-          <div className={`report-location-status${point ? " is-selected" : ""}`} role="status"><span aria-hidden="true">{point ? "✓" : "○"}</span>{tr(point ? "Location selected" : "No location selected yet")}</div>
-          <button type="button" className="button secondary report-locate" onClick={locate} disabled={locating || busy}><ReportIcon type="pin" />{tr(locating ? "Finding your location…" : "Use my current location")}</button>
-          {!!roads.data?.length && <label className="report-road-shortcut">{tr("Or choose a known road")}<select name="road_id" value={roadId} onChange={event => {
-            const road = roads.data?.find(row => row.id === event.target.value);
-            if (road) selectLocation(road, road.id);
-            else setRoadId("");
-          }}><option value="">{tr("Use my precise report location")}</option>{roads.data.map(road => <option key={road.id} value={road.id}>{road.name}</option>)}</select></label>}
-          <details className="report-coordinates" open={manualOpen} onToggle={event => setManualOpen(event.currentTarget.open)}>
-            <summary>{tr("Enter coordinates manually")}</summary><div className="report-field-pair">
-              <label>{tr("Latitude")}<input name="latitude" type="number" step="any" min={23.6} max={24} value={position.latitude} onChange={event => enterCoordinate("latitude", event.target.value)} placeholder="23.770000" /></label>
-              <label>{tr("Longitude")}<input name="longitude" type="number" step="any" min={90.2} max={90.6} value={position.longitude} onChange={event => enterCoordinate("longitude", event.target.value)} placeholder="90.390000" /></label>
-            </div>
-          </details>
+          <div className="report-section-heading"><span className="report-step">{number(2)}</span><div><h2 id="report-location-title">{tr("Your current location")}</h2><p id="report-map-help">{tr("Reports use your phone's GPS, so they are filed from where the problem is.")}</p></div><span className="report-section-icon"><ReportIcon type="pin" /></span></div>
+          <LocationPicker value={point} onChange={selectLocation} onError={setLocationError} disabled={busy} readOnly />
+          <div className={`report-location-status${point ? " is-selected" : ""}`} role="status"><span aria-hidden="true">{point ? "✓" : "○"}</span>{tr(point ? "Current location captured" : locating ? "Finding your location…" : "Location not captured yet")}</div>
+          <button type="button" className="button secondary report-locate" onClick={() => void locate().catch(() => undefined)} disabled={locating || busy}><ReportIcon type="pin" />{tr(locating ? "Finding your location…" : point ? "Update my current location" : "Use my current location")}</button>
+          {!!roads.data?.length && <label className="report-road-shortcut">{tr("Which road is this on? (optional)")}<select name="road_id" value={roadId} onChange={event => setRoadId(event.target.value)}><option value="">{tr("Not on a listed road")}</option>{roads.data.map(road => <option key={road.id} value={road.id}>{road.name}</option>)}</select></label>}
           <small>{tr("Report locations must be within the Dhaka service area.")}</small>
           {kind === "complaint" && point && categoryCode && <IncidentChoice key={`${categoryCode}:${roadId}:${point.latitude}:${point.longitude}`} {...point} category={categoryCode} roadId={roadId}/>}
           <Feedback error={locationError} />
         </section>
 
         <section className="report-panel report-evidence" aria-labelledby="report-evidence-title">
-          <div className="report-section-heading"><span className="report-step">{number(3)}</span><div><h2 id="report-evidence-title">{tr("Add a little evidence")} <span className="report-optional">{tr("Optional")}</span></h2><p>{tr("A clear photo makes your report easier to understand.")}</p></div><span className="report-section-icon"><ReportIcon type="photo" /></span></div>
-          <div className="report-photo-box"><CivicFileInput /><small>{tr("JPEG, PNG or WebP · up to 5 MB")}</small></div>
-          <details className="report-image-links"><summary>{tr("Have an image link instead?")}</summary><label>{tr("Or add image links (optional, one HTTPS link per line)")}<textarea name="images" rows={2} placeholder="https://example.com/photo.jpg" /></label></details>
-          <small>{tr("At most 5 images total. Photos are public; avoid faces, IDs, and private information.")}</small>
+          <div className="report-section-heading"><span className="report-step">{number(3)}</span><div><h2 id="report-evidence-title">{tr("Add a photo from the spot")} <span className="report-optional">{tr("Optional")}</span></h2><p>{tr("Take it now with your camera. Gallery photos are not accepted, so every photo shows the problem as it is today.")}</p></div><span className="report-section-icon"><ReportIcon type="photo" /></span></div>
+          <CameraCapture disabled={busy} remaining={MAX_PHOTOS - photos.length} locate={locate} onCapture={addPhoto} />
+          {!!photos.length && <ul className="report-photo-list">{photos.map((photo, index) => <li key={photo.preview}>
+            {/* eslint-disable-next-line @next/next/no-img-element -- local preview of an unsent photo */}
+            <img src={photo.preview} alt={tr("Captured photo")} />
+            <small>{new Date(photo.capturedAt).toLocaleTimeString(language === "bn" ? "bn-BD" : "en-GB", { timeZone: "Asia/Dhaka", hour: "2-digit", minute: "2-digit" })} · {photo.location.latitude.toFixed(4)}, {photo.location.longitude.toFixed(4)}</small>
+            <button type="button" className="text-link" onClick={() => removePhoto(index)} disabled={busy}>{tr("Remove")}</button>
+          </li>)}</ul>}
+          <small>{tr("Up to 5 photos. Photos are public; avoid faces, IDs, and private information.")}</small>
         </section>
 
-        <div className="report-submit-bar"><div className="report-reward"><span aria-hidden="true">✦</span><div><strong>{tr("Your city. Your contribution.")}</strong><small>{tr("Points come when others verify your report: 5 citizens or 3 workers, once per incident.")}</small></div></div><button className="button" disabled={busy || !categories.data?.length}>{busy ? tr("Submitting…") : tr("Publish report")}<span aria-hidden="true">↗</span></button></div>
+        <div className="report-submit-bar"><div className="report-reward"><span aria-hidden="true">✦</span><div><strong>{tr("Your city. Your contribution.")}</strong><small>{tr("Points come when others verify your report: 5 citizens or 3 workers, once per incident.")}</small></div></div><button className="button" disabled={busy || voiceBusy || !categories.data?.length}>{busy ? tr("Submitting…") : voiceBusy ? tr("Converting your voice to text…") : tr("Publish report")}<span aria-hidden="true">↗</span></button></div>
       </fieldset>
       <Feedback error={error} />
     </CivicForm>

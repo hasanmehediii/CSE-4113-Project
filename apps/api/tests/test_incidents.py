@@ -33,10 +33,10 @@ def test_many_reports_one_incident_with_all_evidence_and_one_point_per_person(in
     client, factory = incident_env
     first = test_civic.account(factory, "incident-first")
     second = test_civic.account(factory, "incident-second")
-    root = submit(client, factory, first, images=["https://example.com/first.jpg"])
+    root = submit(client, factory, first, images=["/media/11111111111111111111111111111111.jpg"])
     extra = submit(client, factory, second, latitude=23.7512,
                    description="Another witness reports the same road blockage.",
-                   images=["https://example.com/second.jpg"])
+                   images=["/media/22222222222222222222222222222222.jpg"])
     again = submit(client, factory, second, description="A later photo from the same witness.")
     assert root["incident_id"] == root["id"]
     assert len({root["id"], extra["id"], again["id"]}) == 3
@@ -52,8 +52,8 @@ def test_many_reports_one_incident_with_all_evidence_and_one_point_per_person(in
     reports = client.get(url + "?limit=2").json() + client.get(url + "?limit=2&offset=2").json()
     assert {row["id"] for row in reports} == {root["id"], extra["id"], again["id"]}
     saved = {row["id"]: row for row in reports}
-    assert saved[root["id"]]["images"] == ["https://example.com/first.jpg"]
-    assert saved[extra["id"]]["images"] == ["https://example.com/second.jpg"]
+    assert saved[root["id"]]["images"] == ["/media/11111111111111111111111111111111.jpg"]
+    assert saved[extra["id"]]["images"] == ["/media/22222222222222222222222222222222.jpg"]
     assert saved[extra["id"]]["description"] == "Another witness reports the same road blockage."
     assert all("email" not in row and "phone" not in row for row in reports)
     with factory() as db:
