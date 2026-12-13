@@ -205,231 +205,87 @@
 }
 
 .diagram {
-  --grid-line: color-mix(in srgb, var(--blue) 13%, transparent);
-  --wire: color-mix(in srgb, var(--blue) 78%, var(--surface));
   container-type: inline-size;
   margin: 0;
-  padding: clamp(1rem, 3vw, 2rem);
+}
+
+.diagramViewport {
+  overflow-x: auto;
+  padding: .75rem;
   border: 1px solid var(--line);
-  border-radius: 1.25rem;
-  background:
-    linear-gradient(var(--grid-line) 1px, transparent 1px),
-    linear-gradient(90deg, var(--grid-line) 1px, transparent 1px),
-    color-mix(in srgb, var(--blue) 6%, var(--bg));
-  background-size: 1.75rem 1.75rem;
+  border-radius: 1rem;
+  background: #f8fafc;
 }
 
-.diagramGrid {
-  --node-gap: clamp(1.375rem, 4cqw, 2.5rem);
-  --rail-height: 3.25rem;
-  display: grid;
-  grid-template-areas:
-    "web api ml"
-    "rail rail rail"
-    "database redis workers";
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  grid-template-rows: auto var(--rail-height) auto;
-  column-gap: var(--node-gap);
+:global([data-theme="dark"]) .diagramViewport {
+  background: var(--surface);
 }
 
-.diagramNode,
+.diagramViewport:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 4px;
+}
+
+.diagramImage {
+  display: block;
+  inline-size: 100%;
+  min-inline-size: 56rem;
+  max-inline-size: none;
+  block-size: auto;
+}
+
+.diagramCaption {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: end;
+  align-items: baseline;
+  gap: .25rem .75rem;
+  margin-block-start: .625rem;
+}
+
+.diagramHint {
+  display: none;
+  color: var(--muted);
+  font-size: .8125rem;
+}
+
+@container (max-width: 58rem) {
+  .diagramCaption { justify-content: space-between; }
+  .diagramHint { display: inline; }
+}
+
+.diagramDetails {
+  margin-block-start: 1rem;
+  padding: .875rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: .875rem;
+  background: var(--surface);
+}
+
+.diagramDetails summary {
+  cursor: pointer;
+  font-size: .875rem;
+  font-weight: 700;
+}
+
+.diagramDetails dl {
+  margin-block-start: 1rem;
+}
+
+.diagramDetails ul,
+.diagramDetails ol {
+  margin-block-start: .375rem;
+  padding-inline-start: 1.25rem;
+}
+
+.diagramDetails ul { list-style: disc; }
+.diagramDetails ol { list-style: decimal; }
+
 .card {
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: .875rem;
   padding: 1rem;
-}
-
-.diagramNode {
-  position: relative;
-  border-color: color-mix(in srgb, var(--blue) 28%, var(--line));
-}
-
-.web { grid-area: web; }
-.api {
-  grid-area: api;
-  background: #163d66;
-  border-color: #3a6c9f;
-  color: #f4f8ff;
-}
-.ml { grid-area: ml; }
-.database { grid-area: database; }
-.redis { grid-area: redis; }
-.workers { grid-area: workers; }
-
-.diagramNode h3 {
-  margin-block-end: .25rem;
-  font-size: 1.0625rem;
-  line-height: 1.3;
-}
-
-.diagramNode p {
-  margin: 0;
-  font-size: .8125rem;
-  line-height: 1.45;
-}
-
-.api p { color: #d0e4f8; }
-
-.nodeIcon {
-  position: relative;
-  display: grid;
-  place-items: center;
-  inline-size: 2rem;
-  block-size: 2rem;
-  margin-block-end: .75rem;
-  border-radius: .625rem;
-  background: color-mix(in srgb, var(--blue) 14%, var(--surface));
-  color: var(--blue);
-  font: 700 1rem/1 "Segoe UI Symbol", sans-serif;
-}
-
-.api .nodeIcon { background: #ffffff20; color: inherit; }
-
-.web .nodeIcon::before,
-.database .nodeIcon::before,
-.database .nodeIcon::after {
-  content: "";
-  inline-size: .875rem;
-  block-size: .625rem;
-  border: 1.5px solid currentColor;
-}
-
-.web .nodeIcon::before { border-radius: 2px; transform: translateY(-2px); }
-.web .nodeIcon::after {
-  content: "";
-  position: absolute;
-  inset-block-end: .5rem;
-  inline-size: .5625rem;
-  block-size: .3125rem;
-  border-block-end: 1.5px solid currentColor;
-  background: linear-gradient(currentColor, currentColor) center / 1.5px 100% no-repeat;
-}
-
-.database .nodeIcon::before {
-  block-size: .9375rem;
-  border-radius: 50% / 25%;
-}
-.database .nodeIcon::after {
-  position: absolute;
-  inset-block-start: .53125rem;
-  block-size: .375rem;
-  border-radius: 50%;
-}
-
-.diagramNode::before,
-.diagramNode::after,
-.rail::before,
-.rail::after {
-  position: absolute;
-  pointer-events: none;
-}
-
-.web::after,
-.api::after {
-  content: "";
-  inset-block-start: 50%;
-  inset-inline-start: 100%;
-  inline-size: var(--node-gap);
-  block-size: .5rem;
-  transform: translateY(-50%);
-  background: var(--wire);
-  clip-path: polygon(0 38%, calc(100% - .375rem) 38%, calc(100% - .375rem) 0, 100% 50%, calc(100% - .375rem) 100%, calc(100% - .375rem) 62%, 0 62%);
-}
-
-.rail {
-  position: relative;
-  grid-area: rail;
-  margin-inline: calc((100% - 2 * var(--node-gap)) / 6);
-}
-
-.rail::before {
-  content: "";
-  inset-block-start: 50%;
-  inset-inline: 0;
-  border-block-start: 2px solid var(--wire);
-}
-
-.rail::after,
-.database::before,
-.workers::before {
-  content: "";
-  inset-inline-start: 50%;
-  inline-size: 2px;
-  background: var(--wire);
-}
-.rail::after { inset-block: 0; }
-.database::before,
-.workers::before {
-  inset-block-end: 100%;
-  block-size: calc(var(--rail-height) / 2);
-}
-
-.database::after,
-.redis::after,
-.workers::after {
-  content: "";
-  inset-inline-start: 50%;
-  inset-block-end: 100%;
-  transform: translateX(-50%);
-  border-inline: .25rem solid transparent;
-  border-block-start: .4375rem solid var(--wire);
-}
-
-@container (max-width: 37rem) {
-  .diagramGrid {
-    --node-gap: .875rem;
-    --branch-indent: 1rem;
-    grid-template-areas: "web" "api" "ml" "database" "redis" "workers";
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: none;
-    row-gap: var(--node-gap);
-  }
-
-  .diagramNode {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    align-items: center;
-    column-gap: .75rem;
-    padding: .75rem;
-  }
-  .nodeIcon { grid-row: span 2; margin: 0; }
-  .rail, .api::after { display: none; }
-
-  .web::after {
-    inset: 100% auto auto 50%;
-    inline-size: .5rem;
-    block-size: var(--node-gap);
-    transform: translateX(-50%);
-    clip-path: polygon(38% 0, 62% 0, 62% calc(100% - .375rem), 100% calc(100% - .375rem), 50% 100%, 0 calc(100% - .375rem), 38% calc(100% - .375rem));
-  }
-  .api::before {
-    content: "";
-    inset: 100% auto auto 0;
-    inline-size: 2px;
-    block-size: var(--node-gap);
-    background: var(--wire);
-  }
-
-  :is(.ml, .database, .redis, .workers) { margin-inline-start: var(--branch-indent); }
-  :is(.ml, .database, .redis, .workers)::before {
-    content: "";
-    inset: calc(-1 * var(--node-gap)) auto 0 calc(-1 * var(--branch-indent));
-    block-size: auto;
-    inline-size: 2px;
-    background: var(--wire);
-  }
-  .workers::before { inset-block-end: 50%; }
-  :is(.ml, .database, .redis, .workers)::after {
-    content: "";
-    inset: 50% auto auto calc(-1 * var(--branch-indent));
-    inline-size: var(--branch-indent);
-    block-size: .5rem;
-    transform: translateY(-50%);
-    border: 0;
-    background: var(--wire);
-    clip-path: polygon(0 38%, calc(100% - .375rem) 38%, calc(100% - .375rem) 0, 100% 50%, calc(100% - .375rem) 100%, calc(100% - .375rem) 62%, 0 62%);
-  }
 }
 
 .card p,
@@ -535,7 +391,7 @@
 }
 
 @media (max-width: 900px) {
-  .layout { grid-template-columns: 1fr; }
+  .layout { grid-template-columns: minmax(0, 1fr); }
   .contents {
     position: static;
     border-block-end: 1px solid var(--line);

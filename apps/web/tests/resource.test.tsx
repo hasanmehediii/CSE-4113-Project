@@ -189,6 +189,58 @@ test("the worker workspace translates and paginates active work without requesti
   assert.ok(content()?.includes("স্বয়ংক্রিয়ভাবে এখন আপনাকে নতুন কাজ দেওয়া হবে না।"));
 });
 
+test("the worker scan shares availability and refreshes open complaints within 7 km", async t => {
+  const coordinates = { latitude: 23.75, longitude: 90.37 };
+  const updates: unknown[] = [];
+  const scans: URLSearchParams[] = [];
+  let locate: PositionCallback;
+  Object.defineProperty(navigator, "geolocation", {
+    configurable: true,
+    value: { getCurrentPosition: (callback: PositionCallback) => { locate = callback; } },
+  });
+  t.after(() => Reflect.deleteProperty(navigator, "geolocation"));
+  t.mock.method(globalThis, "fetch", async (url: RequestInfo | URL, options?: RequestInit) => {
+    const request = new URL(String(url));
+    const path = request.pathname;
+    if (path.endsWith("/workers/location")) {
+      updates.push({ method: options?.method, body: JSON.parse(String(options?.body)) });
+      if (options?.method !== "PUT") return Response.json({ detail: "Method Not Allowed" }, { status: 405 });
+      return Response.json({ expires_in_seconds: 900 });
+    }
+    if (path.endsWith("/complaints")) {
+      scans.push(request.searchParams);
+      return Response.json(scans.length === 1 ? [{ ...report, id: "nearby", title: "Nearby road flooding" }] : []);
+    }
+    return Response.json(path.endsWith("/auth/me") ? { id: "worker", role: "worker", email_verified: true }
+      : path.endsWith("/auth/csrf") ? { csrf_token: "token" } : []);
+  });
+  const { Providers } = await import("../src/components/Providers");
+  const { default: WorkerDashboard } = await import("../src/components/WorkerDashboard");
+  await renderNode(<Providers><WorkerDashboard/></Providers>);
+  const buttons = Array.from(document.querySelectorAll("button"));
+  const nearby = buttons.find(button => button.textContent === "Nearby")!;
+  const scan = buttons.find(button => button.textContent === "Scan nearby & share availability")!;
+  await act(async () => { nearby.click(); });
+  assert.equal(scans.length, 0);
+  assert.match(content()!, /Share your location to scan complaints within 7 km/);
+
+  const scanAtCurrentLocation = async () => {
+    await act(async () => { scan.click(); });
+    await act(async () => { locate({ coords: coordinates } as GeolocationPosition); });
+  };
+  await scanAtCurrentLocation();
+  assert.deepEqual(updates, [{ method: "PUT", body: { ...coordinates, available: true } }]);
+  assert.equal(nearby.getAttribute("aria-pressed"), "true");
+  assert.match(content()!, /Nearby road flooding/);
+  assert.match(content()!, /Available for assignment for 15 minutes/);
+
+  await scanAtCurrentLocation();
+  const expected = { status: "unsolved", latitude: "23.75", longitude: "90.37", radius_km: "7", limit: "30", offset: "0" };
+  assert.deepEqual(scans.map(params => Object.fromEntries(params)), [expected, expected]);
+  assert.doesNotMatch(content()!, /Nearby road flooding/);
+  assert.match(content()!, /No matching open complaints within 7 km/);
+});
+
 test("incident choices require a match when ambiguous and preserve the separate option across languages", async t => {
   t.mock.method(globalThis, "fetch", async (url: RequestInfo | URL) => new Response(JSON.stringify(
     String(url).includes("/auth/me") ? { id: "citizen", role: "citizen", email_verified: true }

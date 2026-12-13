@@ -576,6 +576,12 @@ test("admin report, user and worker searches translate without changing written 
   assert.ok(content().includes("নাগরিক"));
   assert.ok(content().includes("সক্রিয়"));
   assert.ok(content().includes("১২ পয়েন্ট"));
+  const action = document.querySelector<HTMLButtonElement>(".admin-user-action")!;
+  assert.equal(action.textContent, "ব্লক করুন");
+  assert.equal(action.getAttribute("aria-expanded"), "false");
+  assert.equal(document.querySelector('input[name="reason"]'), null);
+  await act(async () => { action.click(); });
+  assert.equal(action.getAttribute("aria-expanded"), "true");
   assert.ok(content().includes("অ্যাকাউন্ট ব্লক করুন ও সব সেশন বাতিল করুন"));
   const reason = coordinate("reason");
   reason.value = "My independently written reason";
@@ -583,9 +589,12 @@ test("admin report, user and worker searches translate without changing written 
   assert.equal(reason.value, "My independently written reason");
   assert.ok(content().includes("Original account name"));
   assert.ok(content().includes("account@example.com"));
+  await submitForm(reason.form!);
+  assert.deepEqual(adminMutation, { path: "/api/v1/admin/users/account/block", method: "PATCH", body: { blocked: true, reason: "My independently written reason" } });
+  assert.equal(action.getAttribute("aria-expanded"), "false");
   await adminTab("Workers");
   await toggle();
-  assert.ok(document.querySelector(".civic-card-meta")?.textContent?.includes("সেবাকর্মী"));
+  assert.ok(document.querySelector(".admin-user-meta")?.textContent?.includes("সেবাকর্মী"));
 });
 
 test("worker approval forms translate, preserve drafts and send the original decision values", async () => {
@@ -693,7 +702,7 @@ test("navbar menu, language and theme controls remain functional with keyboard d
   await mount(workspace.CommunityPage);
   const navbar = document.querySelector(".site-header nav")!;
   assert.equal(document.querySelectorAll("nav").length, 1);
-  assert.equal(navbar.querySelector('.nav-links a[href="/#dhaka-map"]')?.textContent, "Dhaka map");
+  assert.equal(navbar.querySelector('a[href="/#dhaka-map"]'), null);
   assert.equal(navbar.querySelector('.nav-links a[href="/map"]')?.textContent, "Live map");
   assert.equal(navbar.querySelector('.nav-links a[href="/community"]')?.textContent, "My contributions");
   assert.equal(navbar.querySelector('.nav-links a[href="/docs"]')?.textContent, "Docs");
@@ -706,7 +715,7 @@ test("navbar menu, language and theme controls remain functional with keyboard d
   assert.equal(menu.getAttribute("aria-expanded"), "true");
   assert.equal(navigation.hidden, false);
   await toggle();
-  assert.ok(navigation.textContent?.includes("ঢাকার মানচিত্র"));
+  assert.equal(navigation.querySelector('a[href="/map"]')?.textContent, "সরাসরি মানচিত্র");
   assert.equal(navigation.querySelector('a[href="/docs"]')?.textContent, "প্রকল্প পরিচিতি");
   await act(async () => { document.dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "Escape", bubbles: true })); });
   assert.equal(menu.getAttribute("aria-expanded"), "false");

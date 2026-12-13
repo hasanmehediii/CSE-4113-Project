@@ -205,7 +205,7 @@ export default function AccountPage() {
           </div>
           <div className="account-security">
             <Link className="text-link" href="/forgot-password">{t("Reset my password", "পাসওয়ার্ড রিসেট করুন")}</Link>
-            <button className="button secondary" disabled={busy} onClick={() => void action("logout")}>{t("Sign out", "লগআউট")}</button>
+            <button className="button sign-out" disabled={busy} onClick={() => void action("logout")}>{t("Sign out", "লগআউট")}</button>
           </div>
         </section>
       </div>
@@ -216,7 +216,7 @@ export default function AccountPage() {
             <h2>{t("Active sessions", "সক্রিয় সেশন")}</h2>
             <p>{t("Recognise every session? Sign out of any you don’t use.", "সব সেশন কি পরিচিত? অব্যবহৃত সেশন থেকে লগআউট করুন।")}</p>
           </div>
-          <button className="button secondary" disabled={busy} onClick={() => void action("all")}>{t("Sign out everywhere", "সব সেশন থেকে লগআউট")}</button>
+          <button className="button sign-out" disabled={busy} onClick={() => void action("all")}>{t("Sign out everywhere", "সব সেশন থেকে লগআউট")}</button>
         </div>
         {sessions.map(session => (
           <div key={session.id} className="session-row">

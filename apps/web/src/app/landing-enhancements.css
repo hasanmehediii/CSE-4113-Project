@@ -236,6 +236,37 @@ html[data-theme="dark"] .auth-story em { color: var(--blue); }
 .roadmap-list h3 { font-size: 18px; margin-bottom: 8px; }
 .roadmap-list p { font-size: 12px; margin: 0; }
 
+@keyframes landing-reveal {
+  from {
+    opacity: 0;
+    translate: 0 var(--landing-reveal-distance, 14px);
+    scale: var(--landing-reveal-scale, 1);
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+    scale: 1;
+  }
+}
+
+@media screen and (prefers-reduced-motion: no-preference) {
+  [data-landing-reveal][data-reveal-state="pending"]:not(:focus-within) { opacity: 0; }
+  [data-landing-reveal][data-reveal-state="entered"]:not(:focus-within) {
+    animation: landing-reveal 560ms cubic-bezier(.22, 1, .36, 1) var(--landing-reveal-delay, 0ms) backwards;
+  }
+  :is(.step-card, .community-card)[data-landing-reveal] { --landing-reveal-distance: 22px; }
+  :is(.mission-visual, .join-banner)[data-landing-reveal] {
+    --landing-reveal-distance: 20px;
+    --landing-reveal-scale: .985;
+  }
+}
+
+@media (min-width: 1001px) {
+  :is(.steps, .community-cards) > [data-landing-reveal]:nth-child(2) { --landing-reveal-delay: 65ms; }
+  :is(.steps, .community-cards) > [data-landing-reveal]:nth-child(3) { --landing-reveal-delay: 130ms; }
+  .mission-copy[data-landing-reveal] { --landing-reveal-delay: 65ms; }
+}
+
 /* A narrower, shorter footer with the same useful destinations. */
 html .site-footer {
   background: linear-gradient(115deg, var(--wash-transparent-start), var(--wash-transparent-end)), color-mix(in srgb, var(--surface) 88%, transparent);

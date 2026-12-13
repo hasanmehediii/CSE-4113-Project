@@ -1,0 +1,57 @@
+%% Export with mmdc -c architecture-mermaid.json -C architecture-mermaid.css.
+%% Use an SVG ID ending in -dark to export the dark palette.
+flowchart LR
+  accTitle: DubsiBhai সিস্টেমের স্থাপত্য
+  accDescr: Next.js ফ্রন্টএন্ড FastAPI-তে অনুরোধ পাঠায়। FastAPI PostgreSQL, Redis, মিডিয়া স্টোরেজ, মেশিন লার্নিং ও বাইরের সেবা ব্যবহার করে। ব্যাকগ্রাউন্ড কর্মীরা PostgreSQL থেকে কাজ ও ইভেন্ট নেয়, শ্রেণিবিন্যাসের জন্য ML সেবা ব্যবহার করে এবং ইভেন্টের ইতিহাস MongoDB-তে রাখে।
+
+  subgraph client["ওয়েব ক্লায়েন্ট"]
+    web("`**Next.js / React**
+বাসিন্দা · কর্মী
+মেয়র · Leaflet মানচিত্র`")
+  end
+
+  api("`**FastAPI সিভিক API**
+অ্যাকাউন্ট · ঘটনা
+কাজ বরাদ্দ · বিজ্ঞপ্তি`")
+
+  subgraph data["ডেটা স্টোরেজ"]
+    pg[("`**PostgreSQL**
+অ্যাপের তথ্য · জব
+ইভেন্ট আউটবক্স`")]
+    redis[("`**Redis**
+অনুরোধের সীমা
+লগইন তথ্য`")]
+    media("`**মিডিয়া স্টোরেজ**
+ছবি · ভয়েস রেকর্ডিং`")
+  end
+
+  subgraph jobs["ব্যাকগ্রাউন্ড কর্মী"]
+    classifier("শ্রেণিবিন্যাস কর্মী")
+    projector("ইভেন্ট প্রতিলিপির কর্মী")
+  end
+
+  ml("`**মেশিন লার্নিং সেবা**
+শ্রেণিবিন্যাস · রাস্তার ঝুঁকি
+Whisper ট্রান্সক্রিপশন`")
+  mongo[("`**MongoDB**
+ইভেন্ট · রাস্তার তথ্য`")]
+  external("`**বাইরের সেবা**
+Open-Meteo বৃষ্টিপাত
+SMTP · Google লগইন`")
+
+  web -->|REST| api
+  api -->|SQL| pg
+  api --> redis
+  api -->|আপলোড| media
+  api -->|রাস্তার ঝুঁকি ও ভয়েস| ml
+  api -.-> external
+  pg <-->|জব ও ফলাফল| classifier
+  classifier -->|শ্রেণিবিন্যাস| ml
+  pg <-->|আউটবক্স| projector
+  projector -->|ইভেন্ট| mongo
+
+  class web clientNode
+  class api core
+  class pg,redis,media,mongo store
+  class classifier,projector worker
+  class ml,external service

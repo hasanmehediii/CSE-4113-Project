@@ -5,6 +5,8 @@ import { message, useResource, type Category, type Complaint } from "@/lib/civic
 import { useCivicLocale } from "@/hooks/useCivicLocale";
 import { CivicShell, ComplaintCard, Feedback, Gate } from "./CivicUI";
 
+const NEARBY_RADIUS_KM = 7;
+
 export default function WorkerDashboard() { return <Gate roles={["worker"]}><Workspace /></Gate>; }
 
 function Workspace() {
@@ -13,9 +15,9 @@ function Workspace() {
   const [category, setCategory] = useState("");
   const [page, setPage] = useState(0);
   const [position, setPosition] = useState<{ latitude: number; longitude: number } | null>(null);
-  const [error, setError] = useState("");
+  const [actionError, setActionError] = useState<{ message: string; retry: () => void } | null>(null);
   const [notice, setNotice] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [pendingAction, setPendingAction] = useState<"scan" | "unavailable" | null>(null);
   const categories = useResource<Category[]>("/categories");
   const paging = { limit: "30", offset: String(page * 30), ...(category && { category }) };
   const assigned = useResource<{ id: string; status: string; complaint: Complaint }[]>(
@@ -24,39 +26,51 @@ function Workspace() {
   const params = new URLSearchParams({ ...paging,
     ...(view === "unsolved" || view === "nearby" || view === "ranked" ? { status: "unsolved" } : view === "done" ? { status: "resolved" } : {}),
     ...(view === "ranked" && { ranked: "true" }),
-    ...(view === "nearby" && position && { latitude: String(position.latitude), longitude: String(position.longitude), radius_km: "3" }),
+    ...(view === "nearby" && position && { latitude: String(position.latitude), longitude: String(position.longitude), radius_km: String(NEARBY_RADIUS_KM) }),
   });
-  const reports = useResource<Complaint[]>("/complaints?" + params, 20000);
+  const awaitingLocation = view === "nearby" && !position;
+  const reports = useResource<Complaint[]>(view === "mine" || awaitingLocation ? null : "/complaints?" + params, 20000);
   function selectView(next: string) { setView(next); setPage(0); }
 
   function locate() {
-    setError(""); setNotice(""); setBusy(true);
-    if (!navigator.geolocation) { setError("Location is unavailable in your browser."); setBusy(false); return; }
+    setActionError(null);
+    setNotice("");
+    if (!navigator.geolocation) {
+      setActionError({ message: "Location is unavailable in your browser.", retry: locate });
+      return;
+    }
+    setPendingAction("scan");
+    setPosition(null);
     navigator.geolocation.getCurrentPosition(p => {
       const value = { latitude: p.coords.latitude, longitude: p.coords.longitude };
-      mutate("/workers/location", { ...value, available: true }).then(() => {
-        setPosition(value);
+      setPosition(value);
+      setCategory("");
+      selectView("nearby");
+      mutate("/workers/location", { ...value, available: true }, "PUT").then(() => {
         setNotice("Available for assignment for 15 minutes. Refresh your location to stay available.");
-        selectView("nearby");
-      }).catch(e => setError(message(e))).finally(() => setBusy(false));
-    }, () => { setError("Location access failed. Allow location access and retry."); setBusy(false); }, { timeout: 10000 });
+      }).catch(e => setActionError({ message: message(e), retry: locate })).finally(() => setPendingAction(null));
+    }, () => {
+      setActionError({ message: "Location access failed. Allow location access and retry.", retry: locate });
+      setPendingAction(null);
+    }, { timeout: 10000 });
   }
   async function unavailable() {
-    setBusy(true); setError(""); setNotice("");
+    setPendingAction("unavailable"); setActionError(null); setNotice("");
     try {
       await mutate("/workers/availability", { available: false }, "PATCH");
       setNotice("You are unavailable for automatic assignments.");
-    } catch (e) { setError(message(e)); }
-    finally { setBusy(false); }
+    } catch (e) { setActionError({ message: message(e), retry: unavailable }); }
+    finally { setPendingAction(null); }
   }
   const resource = view === "mine" ? assigned : reports;
-  const rows = view === "mine" ? assigned.data?.map(a => a.complaint)
-    : view === "nearby" && !position ? [] : reports.data;
+  const rows = view === "mine" ? assigned.data?.map(a => a.complaint) : reports.data;
   return <CivicShell title={tr("Ready to make a difference.")} intro={tr("Browse your active assignments and community reports. Open a report to submit work or evidence.")}>
     <div className="civic-toolbar">
-      <button className="button" disabled={busy} onClick={locate}>{tr("Scan nearby & share availability")}</button>
-      <button className="button secondary" disabled={busy} onClick={() => void unavailable()}>{tr("Set unavailable")}</button>
+      <button className="button" disabled={!!pendingAction} onClick={locate}>{tr("Scan nearby & share availability")}</button>
+      <button className="button secondary" disabled={!!pendingAction} onClick={() => void unavailable()}>{tr("Set unavailable")}</button>
     </div>
+    {actionError && <Feedback error={actionError.message} retry={actionError.retry} />}
+    {pendingAction === "scan" && !position && <p role="status">{tr("Getting your location…")}</p>}
     {notice && <p className="notice" role="status">{tr(notice)}</p>}
     <div className="civic-toolbar">
       <div className="civic-tabs">{["mine", "unsolved", "nearby", "done", "ranked"].map(tab => <button key={tab} type="button" aria-pressed={view === tab} onClick={() => selectView(tab)}>{tr({ mine: "My assignments", unsolved: "Unsolved", nearby: "Nearby", done: "Completed", ranked: "By priority" }[tab]!)}</button>)}</div>
@@ -65,8 +79,8 @@ function Workspace() {
       </select>
     </div>
     {view === "ranked" && <p>{tr("Ranking uses ML category suggestions at confidence 60% or above, then category urgency. Pending or low-confidence results use the reported category.")}</p>}
-    {view === "nearby" && !position && <p>{tr("Share your location to scan complaints within 3 km.")}</p>}
-    <Feedback loading={resource.loading} error={error || resource.error || categories.error} empty={!rows?.length} retry={() => { void assigned.reload(); void reports.reload(); void categories.reload(); }} />
+    {awaitingLocation && pendingAction !== "scan" && <p>{tr("Share your location to scan complaints within 7 km.")}</p>}
+    <Feedback loading={resource.loading} error={resource.error || categories.error} empty={!awaitingLocation && !rows?.length} emptyMessage={view === "nearby" ? "No matching open complaints within 7 km." : undefined} retry={() => { void resource.reload(); void categories.reload(); }} />
     <div className="civic-grid">{rows?.map(row => <ComplaintCard key={row.id} row={row} />)}</div>
     <div className="civic-toolbar">
       <button className="button secondary" disabled={!page || resource.loading} onClick={() => setPage(page - 1)}>{tr("Previous")}</button>
