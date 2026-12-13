@@ -1,6 +1,8 @@
 """Relational source of truth. Flexible event payloads are projected to Mongo via an outbox."""
 
+import threading
 import time
+import uuid
 
 from sqlalchemy import (
     JSON,
@@ -24,6 +26,31 @@ from app.models.user import new_id
 
 def now():
     return int(time.time())
+
+
+_id_lock = threading.Lock()
+_last_ms = 0
+_last_seq = 0
+
+
+def ordered_id() -> str:
+    """Monotonic UUID-shaped ID so same-second notifications still sort newest-first."""
+    global _last_ms, _last_seq
+    with _id_lock:
+        ms = time.time_ns() // 1_000_000
+        if ms <= _last_ms:
+            _last_seq += 1
+            if _last_seq > 0xFFF:
+                _last_ms += 1
+                _last_seq = 0
+            ms = _last_ms
+        else:
+            _last_ms = ms
+            _last_seq = 0
+        seq = _last_seq
+    rand = uuid.uuid4().int & ((1 << 62) - 1)
+    value = ((ms & ((1 << 48) - 1)) << 80) | (0x7 << 76) | ((seq & 0xFFF) << 64) | (0x2 << 62) | rand
+    return str(uuid.UUID(int=value))
 
 
 class Area(Base):
@@ -304,3 +331,23 @@ class OutboxEvent(Base):
     payload: Mapped[dict] = mapped_column(JSON)
     created_at: Mapped[int] = mapped_column(BigInteger, default=now)
     delivered_at: Mapped[int | None] = mapped_column(BigInteger)
+
+
+class Notification(Base):
+    __tablename__ = "notifications"
+    __table_args__ = (
+        CheckConstraint(
+            "event_kind IN ('assigned','reassigned_to','reassigned_away','completion_submitted')",
+            name="ck_notification_event_kind",
+        ),
+        Index("ix_notifications_user_time", "user_id", "created_at"),
+        Index("ix_notifications_user_unread", "user_id", "read_at"),
+    )
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=ordered_id)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
+    complaint_id: Mapped[str] = mapped_column(ForeignKey("complaints.id"))
+    event_kind: Mapped[str] = mapped_column(String(40))
+    # Keyed by transition, event kind, and recipient to prevent duplicate deliveries on retry.
+    source_key: Mapped[str] = mapped_column(String(160), unique=True)
+    created_at: Mapped[int] = mapped_column(BigInteger, default=now)
+    read_at: Mapped[int | None] = mapped_column(BigInteger)

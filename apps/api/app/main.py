@@ -34,7 +34,9 @@ app.mount("/media", StaticFiles(directory=settings.media_directory, check_dir=Fa
 @app.middleware("http")
 async def auth_response_headers(request, call_next):
     response = await call_next(request)
-    if request.url.path.startswith(("/api/v1/auth", "/api/v1/admin", "/api/v1/me", "/api/v1/workers")):
+    if request.url.path.startswith(
+        ("/api/v1/auth", "/api/v1/admin", "/api/v1/me", "/api/v1/workers", "/api/v1/notifications")
+    ):
         response.headers["Cache-Control"] = "no-store"
         response.headers["Pragma"] = "no-cache"
     response.headers["X-Content-Type-Options"] = "nosniff"
