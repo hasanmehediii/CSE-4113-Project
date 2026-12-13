@@ -26,7 +26,6 @@ export default function Navbar() {
     ? t(`Notifications, ${unreadNotifications} unread`, `বিজ্ঞপ্তি, ${civicNumber(unreadNotifications, "bn")}টি অপঠিত`)
     : t("Notifications", "বিজ্ঞপ্তি");
   const links = [
-    { href: "/#dhaka-map", text: t("Dhaka map", "ঢাকার মানচিত্র") },
     { href: "/map", text: civicText("Live map", language) },
     { href: "/complaints", text: civicText("Community reports", language) },
     { href: "/complaints/new", text: civicText("Report an issue", language) },

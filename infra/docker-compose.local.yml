@@ -56,10 +56,11 @@ services:
       - -c
       - >-
         if [ ! -f "$$ML_MODEL_PATH" ]; then uv run --no-sync python -m app.train; fi
-        && if [ ! -f "$$ML_ROAD_RISK_MODEL_PATH" ]; then uv run --no-sync python -m app.train_road_risk; fi
+        && uv run --no-sync python -m app.ensure_road_risk_model
         && exec uv run --no-sync uvicorn app.main:app --host 0.0.0.0 --port 8001 --reload
     healthcheck:
-      test: ["CMD", "/workspace/apps/ml-service/.venv/bin/python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8001/ready', timeout=5)"]
+      # Healthy only when the road-risk model is served too, so a broken map cannot start "healthy".
+      test: ["CMD", "/workspace/apps/ml-service/.venv/bin/python", "-c", "import json, urllib.request; response = urllib.request.urlopen('http://localhost:8001/ready', timeout=5); raise SystemExit(json.load(response).get('road_risk_model') != 'loaded')"]
       interval: 10s
       timeout: 10s
       start_period: 120s

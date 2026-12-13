@@ -12,9 +12,12 @@ type Props = {
   onChange: (point: ReportLocation) => void;
   onError: (message: string) => void;
   disabled?: boolean;
+  /** Show the device's GPS point only: no map clicks, dragging or "Use map centre". */
+  readOnly?: boolean;
 };
 
-export default function LocationPicker({ value, onChange, onError, disabled = false }: Props) {
+export default function LocationPicker({ value, onChange, onError, disabled: busy = false, readOnly = false }: Props) {
+  const disabled = busy || readOnly;
   const { tr, language } = useCivicLocale();
   const container = useRef<HTMLDivElement>(null);
   const instance = useRef<Leaflet.Map | null>(null);
@@ -122,13 +125,13 @@ export default function LocationPicker({ value, onChange, onError, disabled = fa
   }
 
   return <div className="report-location-picker">
-    <div className="report-map-canvas" ref={container} aria-label={tr("Choose report location on the map")} aria-describedby="report-map-help" />
-    <span className="report-map-crosshair" aria-hidden="true">+</span>
-    <button type="button" className="report-map-centre" disabled={!map || disabled} onClick={chooseCentre}>{tr("Use map centre")}</button>
+    <div className="report-map-canvas" ref={container} aria-label={tr(readOnly ? "Your current location on the map" : "Choose report location on the map")} aria-describedby="report-map-help" />
+    {!readOnly && <span className="report-map-crosshair" aria-hidden="true">+</span>}
+    {!readOnly && <button type="button" className="report-map-centre" disabled={!map || disabled} onClick={chooseCentre}>{tr("Use map centre")}</button>}
     {!map && !loadError && <span className="report-map-loading" role="status">{tr("Loading map…")}</span>}
     <BaseMapSwitcher choice={baseMap.choice} onChange={baseMap.setChoice} />
     {(baseMap.tileError || loadError) && <div className="report-map-error" role="status">
-      <span>{tr("Map unavailable? Use your current location or enter coordinates below.")}</span>
+      <span>{tr(readOnly ? "Map unavailable. Your current location is still used for the report." : "Map unavailable? Use your current location or enter coordinates below.")}</span>
       {baseMap.tileError && <button type="button" onClick={baseMap.retry}>{tr("Retry street map")}</button>}
     </div>}
   </div>;

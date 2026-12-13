@@ -1,3 +1,4 @@
+import mimetypes
 from pathlib import Path
 
 from fastapi import FastAPI
@@ -24,13 +25,18 @@ app.add_middleware(
     allow_headers=["Content-Type", "X-CSRF-Token"],
 )
 app.include_router(router)
+# Serve recorded voice notes as audio so browsers can play them.
+for extension, media_type in ((".webm", "audio/webm"), (".ogg", "audio/ogg"), (".m4a", "audio/mp4"), (".wav", "audio/wav")):
+    mimetypes.add_type(media_type, extension)
 app.mount("/media", StaticFiles(directory=settings.media_directory, check_dir=False), name="media")
 
 
 @app.middleware("http")
 async def auth_response_headers(request, call_next):
     response = await call_next(request)
-    if request.url.path.startswith(("/api/v1/auth", "/api/v1/admin", "/api/v1/me", "/api/v1/workers")):
+    if request.url.path.startswith(
+        ("/api/v1/auth", "/api/v1/admin", "/api/v1/me", "/api/v1/workers", "/api/v1/notifications")
+    ):
         response.headers["Cache-Control"] = "no-store"
         response.headers["Pragma"] = "no-cache"
     response.headers["X-Content-Type-Options"] = "nosniff"

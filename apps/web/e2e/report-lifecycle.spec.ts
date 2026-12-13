@@ -26,7 +26,10 @@ function watch(page: Page, who: string) {
 
 async function signIn(browser: Browser, key: AccountKey) {
   const user = account(key);
-  const context = await browser.newContext();
+  const context = await browser.newContext({
+    permissions: ["geolocation"],
+    geolocation: { latitude: 23.7561, longitude: 90.3752 },
+  });
   await context.tracing.start({ title: key, screenshots: true, snapshots: true });
   contexts.push({ key, context });
   const page = await context.newPage();
@@ -74,9 +77,9 @@ test("citizen report → mayor assignment → worker completion → citizen veri
     await reporter.locator('select[name="category_code"]').selectOption("blocked_drain");
     await reporter.locator('textarea[name="description"]').fill("Synthetic browser smoke test: the drain is blocked and water is standing.");
     await reporter.locator('input[name="address"]').fill("Synthetic e2e location");
-    // Choosing a catalog road also sets the report's coordinates.
+    // Report coordinates come from the device GPS fix; optionally link a catalog road.
+    await expect(reporter.getByText("Current location captured")).toBeVisible();
     await reporter.locator('select[name="road_id"]').selectOption({ index: 1 });
-    await expect(reporter.getByText("Location selected")).toBeVisible();
     // Keep each run's report separate even if an earlier run left a nearby incident.
     await reporter.locator('input[name="separate_incident"]').check();
     await reporter.getByRole("button", { name: /Publish report/ }).click();

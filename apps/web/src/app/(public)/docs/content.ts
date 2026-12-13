@@ -10,14 +10,49 @@ export const sections = {
   development: ["Development", "ডেভেলপমেন্ট"],
 } as const;
 
-export const architectureNodes = [
-  ["web", "", ["Next.js frontend", "Next.js ফ্রন্টএন্ড"], ["Live map and workspaces", "লাইভ মানচিত্র ও কর্মক্ষেত্র"]],
-  ["api", "‹/›", ["FastAPI civic API", "FastAPI মূল API"], ["Reports, accounts and assignments", "প্রতিবেদন, অ্যাকাউন্ট ও কাজ বরাদ্দ"]],
-  ["ml", "✧", ["ML service", "মেশিন লার্নিং সেবা"], ["Complaint categories and road risk", "অভিযোগের শ্রেণি ও রাস্তার ঝুঁকি"]],
-  ["database", "", ["PostgreSQL", "PostgreSQL"], ["Core application data", "অ্যাপের মূল ডেটা"]],
-  ["redis", "↯", ["Redis", "Redis"], ["Rate limits and sign-in state", "অনুরোধের সীমা ও লগইন তথ্য"]],
-  ["workers", "↻", ["Background workers", "ব্যাকগ্রাউন্ড প্রসেস"], ["ML retries and MongoDB events", "ML পুনঃচেষ্টা ও MongoDB ইভেন্ট"]],
-] as const;
+export const architecture = {
+  frontend: {
+    title: ["Next.js frontend", "Next.js ফ্রন্টএন্ড"],
+    description: [
+      "Residents, workers and the mayor use React workspaces. Leaflet loads OpenStreetMap tiles in the browser.",
+      "বাসিন্দা, কর্মী ও মেয়র React-এর কর্মক্ষেত্র ব্যবহার করেন। Leaflet ব্রাউজারে OpenStreetMap-এর টাইল লোড করে।",
+    ],
+  },
+  api: {
+    title: ["FastAPI civic API", "FastAPI সিভিক API"],
+    responsibilities: [
+      ["Account sessions, role checks and CSRF protection", "অ্যাকাউন্ট সেশন, ভূমিকা যাচাই ও CSRF সুরক্ষা"],
+      ["Incident grouping, verification and work assignments", "একই ঘটনার অভিযোগ একত্র করা, যাচাই ও কাজ বরাদ্দ"],
+      ["Map data, notifications and evidence uploads", "মানচিত্রের তথ্য, বিজ্ঞপ্তি ও প্রমাণ আপলোড"],
+    ],
+  },
+  dependencies: [
+    [["PostgreSQL", "PostgreSQL"], ["Accounts, sessions, incidents and assignments. Spherical distance queries power nearby searches.", "অ্যাকাউন্ট, সেশন, ঘটনা ও কাজের বরাদ্দ রাখে। গোলীয় দূরত্ব হিসাব করে কাছের অভিযোগ খোঁজে।"]],
+    [["Redis", "Redis"], ["Request rate limits and short-lived Google sign-in nonces.", "অনুরোধের হার সীমিত করে ও Google লগইনের স্বল্পমেয়াদি নন্স রাখে।"]],
+    [["Media storage", "মিডিয়া স্টোরেজ"], ["Stores uploaded evidence photos and voice recordings on a persistent volume.", "স্থায়ী ভলিউমে প্রমাণের ছবি ও ভয়েস রেকর্ডিং রাখে।"]],
+    [["ML service", "মেশিন লার্নিং সেবা"], ["Serves road-risk predictions and uses Whisper to transcribe voice complaints.", "রাস্তার ঝুঁকির পূর্বাভাস দেয় এবং Whisper দিয়ে ভয়েস অভিযোগ লেখায় রূপান্তর করে।"]],
+    [["Open-Meteo", "Open-Meteo"], ["Supplies rainfall data for current road-risk estimates.", "রাস্তার বর্তমান ঝুঁকি অনুমানের জন্য বৃষ্টিপাতের তথ্য দেয়।"]],
+    [["Account providers", "অ্যাকাউন্ট সেবা"], ["SMTP sends verification and recovery emails. Google sign-in is optional.", "SMTP যাচাই ও অ্যাকাউন্ট পুনরুদ্ধারের ইমেইল পাঠায়। Google লগইন ঐচ্ছিক।"]],
+  ],
+  pipelines: [
+    {
+      title: ["Complaint classification", "অভিযোগের শ্রেণিবিন্যাস"],
+      stages: [
+        [["PostgreSQL jobs", "PostgreSQL জব"], ["The API queues new complaints for classification.", "API নতুন অভিযোগ শ্রেণিবিন্যাসের জন্য সারিতে যোগ করে।"]],
+        [["Classification worker", "শ্রেণিবিন্যাস কর্মী"], ["Picks up jobs, retries transient failures and saves results to PostgreSQL.", "জব নেয়, সাময়িক ত্রুটিতে আবার চেষ্টা করে এবং ফল PostgreSQL-এ রাখে।"]],
+        [["ML classifier", "ML শ্রেণিবিন্যাস মডেল"], ["Returns a suggested category and confidence score.", "প্রস্তাবিত শ্রেণি ও আস্থার স্কোর ফেরত দেয়।"]],
+      ],
+    },
+    {
+      title: ["Event projection", "ইভেন্টের প্রতিলিপি"],
+      stages: [
+        [["PostgreSQL outbox", "PostgreSQL আউটবক্স"], ["The API records events alongside the changes that created them.", "API মূল পরিবর্তনের সঙ্গে সংশ্লিষ্ট ইভেন্ট সংরক্ষণ করে।"]],
+        [["Projection worker", "ইভেন্ট প্রতিলিপির কর্মী"], ["Copies pending events and marks successful deliveries.", "অপেক্ষমাণ ইভেন্ট কপি করে এবং সফলভাবে পাঠানো ইভেন্ট চিহ্নিত করে।"]],
+        [["MongoDB", "MongoDB"], ["Stores civic events and road observations for event history.", "ইভেন্টের ইতিহাসের জন্য নাগরিক কার্যক্রম ও রাস্তার পর্যবেক্ষণ সংরক্ষণ করে।"]],
+      ],
+    },
+  ],
+} as const;
 
 export const features = [
   {

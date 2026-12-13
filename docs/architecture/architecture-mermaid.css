@@ -1,0 +1,133 @@
+svg.flowchart:root {
+  --canvas: #f8fafc;
+  --line: #52667d;
+  --label: #263c52;
+  --client-group: #f5efff;
+  --client-border: #c2addc;
+  --client-node: #ffffff;
+  --client-edge: #826aaf;
+  --client-ink: #231b38;
+  --core-node: #123850;
+  --core-edge: #123850;
+  --data-group: #eaf7f2;
+  --data-border: #a0c9c1;
+  --data-node: #ffffff;
+  --data-edge: #428d88;
+  --data-ink: #16383d;
+  --worker-group: #fff3e8;
+  --worker-border: #e0b693;
+  --worker-node: #ffffff;
+  --worker-edge: #ab7751;
+  --worker-ink: #4c2e20;
+  --service-node: #f0f5ff;
+  --service-edge: #517fa4;
+  --service-ink: #183951;
+  background: var(--canvas) !important;
+}
+
+svg.flowchart:root[id$="-dark"] {
+  color-scheme: dark;
+  --canvas: #101820;
+  --line: #8ca9bd;
+  --label: #d9e7ed;
+  --client-group: #221e33;
+  --client-border: #66578d;
+  --client-node: #2e2744;
+  --client-edge: #a28cce;
+  --client-ink: #efe6ff;
+  --core-node: #145062;
+  --core-edge: #65bac7;
+  --data-group: #152a2d;
+  --data-border: #3b6664;
+  --data-node: #20383a;
+  --data-edge: #64ada2;
+  --data-ink: #d9f5ef;
+  --worker-group: #2e2421;
+  --worker-border: #815e46;
+  --worker-node: #3b2b24;
+  --worker-edge: #b48769;
+  --worker-ink: #ffe3cd;
+  --service-node: #192d42;
+  --service-edge: #6996bd;
+  --service-ink: #e0efff;
+}
+
+svg.flowchart .clientNode {
+  --node-fill: var(--client-node);
+  --node-stroke: var(--client-edge);
+  --node-ink: var(--client-ink);
+}
+
+svg.flowchart .core {
+  --node-fill: var(--core-node);
+  --node-stroke: var(--core-edge);
+  --node-ink: #ffffff;
+}
+
+svg.flowchart .store {
+  --node-fill: var(--data-node);
+  --node-stroke: var(--data-edge);
+  --node-ink: var(--data-ink);
+}
+
+svg.flowchart .worker {
+  --node-fill: var(--worker-node);
+  --node-stroke: var(--worker-edge);
+  --node-ink: var(--worker-ink);
+}
+
+svg.flowchart .service {
+  --node-fill: var(--service-node);
+  --node-stroke: var(--service-edge);
+  --node-ink: var(--service-ink);
+}
+
+svg.flowchart .node .label-container {
+  fill: var(--node-fill) !important;
+  stroke: var(--node-stroke) !important;
+}
+
+svg.flowchart .node text {
+  fill: var(--node-ink) !important;
+}
+
+svg.flowchart .cluster[id$="-client"] > rect {
+  fill: var(--client-group) !important;
+  stroke: var(--client-border) !important;
+}
+
+svg.flowchart .cluster[id$="-data"] > rect {
+  fill: var(--data-group) !important;
+  stroke: var(--data-border) !important;
+}
+
+svg.flowchart .cluster[id$="-jobs"] > rect {
+  fill: var(--worker-group) !important;
+  stroke: var(--worker-border) !important;
+}
+
+svg.flowchart .flowchart-link {
+  stroke: var(--line) !important;
+}
+
+svg.flowchart .marker {
+  fill: var(--line) !important;
+  stroke: var(--line) !important;
+}
+
+svg.flowchart .cluster-label text,
+svg.flowchart .edgeLabel text {
+  fill: var(--label) !important;
+}
+
+svg.flowchart .edgeLabel text {
+  paint-order: stroke;
+  stroke: var(--canvas);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+}
+
+svg.flowchart .edgeLabel .background {
+  fill: var(--canvas) !important;
+  opacity: 1 !important;
+}

@@ -1,0 +1,15 @@
+{
+  "theme": "base",
+  "fontFamily": "Arial, Noto Sans Bengali, Nirmala UI, sans-serif",
+  "fontSize": 16,
+  "htmlLabels": false,
+  "markdownAutoWrap": false,
+  "deterministicIds": true,
+  "deterministicIDSeed": "dubsibhai",
+  "flowchart": {
+    "curve": "monotoneX",
+    "nodeSpacing": 22,
+    "rankSpacing": 21,
+    "diagramPadding": 14
+  }
+}

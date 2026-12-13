@@ -14,6 +14,8 @@
   --soft:#e6f5f2;
   --art:#dff2f8;
   --green:#0b7a62;
+  --danger:#982f40;
+  --danger-surface:#fff0f2;
   --shadow:0 14px 42px -12px rgba(12,48,66,0.10);
   font-family:"Plus Jakarta Sans","Inter",Arial,"Nirmala UI","Noto Sans Bengali",sans-serif;
   background:var(--bg);
@@ -166,6 +168,18 @@ em {
   filter:none;
   background:var(--soft);
   border-color:color-mix(in srgb, var(--emerald) 28%, var(--line));
+}
+.button.sign-out,
+:root[data-theme=dark] .button.sign-out {
+  background:var(--danger-surface);
+  color:var(--danger);
+  border-color:color-mix(in srgb, var(--danger) 24%, var(--danger-surface));
+  box-shadow:none;
+}
+.button.sign-out:not(:disabled):hover {
+  filter:none;
+  background:color-mix(in srgb, var(--danger) 10%, var(--danger-surface));
+  border-color:color-mix(in srgb, var(--danger) 42%, var(--danger-surface));
 }
 .button.small {
   padding:10px 20px;

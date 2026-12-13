@@ -95,9 +95,15 @@ function People({ role }: {
     const [q, setQ] = useState("");
     const [search, setSearch] = useState("");
     const [page, setPage] = useState(0);
+    const [editingAccountId, setEditingAccountId] = useState<string | null>(null);
     const [error, setError] = useState("");
     const [busy, setBusy] = useState(false);
     const rows = useResource<Account[]>(`/admin/users?${new URLSearchParams({ q: search, ...(role && { role }), offset: String(page * 30) })}`);
+    function changePage(next: number) {
+        setPage(next);
+        setEditingAccountId(null);
+        setError("");
+    }
     async function block(e: FormEvent<HTMLFormElement>, account: Account) {
         e.preventDefault();
         setBusy(true);
@@ -105,6 +111,7 @@ function People({ role }: {
         const reason = new FormData(e.currentTarget).get("reason");
         try {
             await mutate(`/admin/users/${account.id}/block`, { blocked: account.is_active, reason }, "PATCH");
+            setEditingAccountId(null);
             await rows.reload();
         }
         catch (e) {
@@ -114,7 +121,46 @@ function People({ role }: {
             setBusy(false);
         }
     }
-    return <><CivicForm className="civic-toolbar" onSubmit={e => { e.preventDefault(); setSearch(q); setPage(0); }}><input aria-label={tr("Search accounts")} placeholder={tr("Name, email or phone")} value={q} maxLength={100} onChange={e => setQ(e.target.value)}/><button className="button">{tr("Search")}</button></CivicForm><Feedback loading={rows.loading} error={error || rows.error} empty={!rows.data?.length}/><div className="civic-grid">{rows.data?.map(account => <article className="civic-card" key={account.id}><h3>{account.name}</h3><p>{account.email}<br />{account.phone || tr("No phone supplied")}</p><div className="civic-card-meta"><span>{label(account.role)}</span><span>{number(account.points)}{tr(" pts")}</span><span>{account.is_active ? tr("Active") : tr("Blocked")}</span></div>{account.role !== "admin" && <CivicForm className="civic-form" onSubmit={e => void block(e, account)}><label>{tr("Reason")}<input name="reason" required minLength={5} maxLength={1000}/></label><button className="button secondary" disabled={busy}>{account.is_active ? tr("Block account & revoke sessions") : tr("Unblock account")}</button></CivicForm>}</article>)}</div><Pager page={page} setPage={setPage} more={rows.data?.length === 30}/></>;
+    return <>
+        <CivicForm className="civic-toolbar" onSubmit={e => { e.preventDefault(); setSearch(q); changePage(0); }}>
+            <input aria-label={tr("Search accounts")} placeholder={tr("Name, email or phone")} value={q} maxLength={100} onChange={e => setQ(e.target.value)}/>
+            <button className="button">{tr("Search")}</button>
+        </CivicForm>
+        <Feedback loading={rows.loading} error={rows.error} empty={!rows.data?.length}/>
+        {!!rows.data?.length && <ul className="admin-user-list" role="list">
+            {rows.data.map(account => {
+                const editing = editingAccountId === account.id;
+                const action = tr(account.is_active ? "Block" : "Unblock");
+                const formId = `account-action-${account.id}`;
+                return <li className="admin-user-row" key={account.id}>
+                    <div className="admin-user-identity">
+                        <strong>{account.name}</strong>
+                        <div className="admin-user-contact"><span>{account.email}</span><span>{account.phone || tr("No phone supplied")}</span></div>
+                    </div>
+                    <div className="admin-user-meta">
+                        <span>{label(account.role)}</span>
+                        <span className={account.is_active ? "civic-badge" : "civic-badge bad"}>{tr(account.is_active ? "Active" : "Blocked")}</span>
+                        <span>{number(account.points)}{tr(" pts")}</span>
+                    </div>
+                    {account.role !== "admin" && <button
+                        className="button secondary admin-user-action"
+                        type="button"
+                        aria-label={`${action}, ${account.name}`}
+                        aria-expanded={editing}
+                        aria-controls={editing ? formId : undefined}
+                        disabled={busy}
+                        onClick={() => { setEditingAccountId(editing ? null : account.id); setError(""); }}
+                    >{action}</button>}
+                    {editing && <CivicForm id={formId} className="civic-form admin-user-form" onSubmit={e => void block(e, account)}>
+                        <label>{tr("Reason")}<input name="reason" required minLength={5} maxLength={1000}/></label>
+                        <button className="button secondary" disabled={busy}>{tr(account.is_active ? "Block account & revoke sessions" : "Unblock account")}</button>
+                        <Feedback error={error}/>
+                    </CivicForm>}
+                </li>;
+            })}
+        </ul>}
+        <Pager page={page} setPage={changePage} more={rows.data?.length === 30}/>
+    </>;
 }
 function Applications() {
     const { tr } = useCivicLocale();

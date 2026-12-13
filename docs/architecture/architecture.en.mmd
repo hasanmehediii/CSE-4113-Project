@@ -1,0 +1,57 @@
+%% Export with mmdc -c architecture-mermaid.json -C architecture-mermaid.css.
+%% Use an SVG ID ending in -dark to export the dark palette.
+flowchart LR
+  accTitle: DubsiBhai system architecture
+  accDescr: The Next.js frontend calls FastAPI. FastAPI connects to PostgreSQL, Redis, media storage, the ML service and external providers. Background workers read PostgreSQL jobs and events, call the ML classifier and write event history to MongoDB.
+
+  subgraph client["Web client"]
+    web("`**Next.js / React**
+Residents · workers
+Mayor · Leaflet maps`")
+  end
+
+  api("`**FastAPI civic API**
+Accounts · incidents
+Assignments · alerts`")
+
+  subgraph data["Data stores"]
+    pg[("`**PostgreSQL**
+App data · jobs
+Event outbox`")]
+    redis[("`**Redis**
+Rate limits
+Sign-in state`")]
+    media("`**Media storage**
+Photos · voice notes`")
+  end
+
+  subgraph jobs["Background workers"]
+    classifier("Classification<br/>worker")
+    projector("Event projector")
+  end
+
+  ml("`**ML service**
+Classification · road risk
+Whisper transcription`")
+  mongo[("`**MongoDB**
+Events and road data`")]
+  external("`**External services**
+Open-Meteo rainfall
+SMTP · Google sign-in`")
+
+  web -->|REST| api
+  api -->|SQL| pg
+  api --> redis
+  api -->|Uploads| media
+  api -->|Risk / speech| ml
+  api -.-> external
+  pg <-->|Jobs / results| classifier
+  classifier -->|Classify| ml
+  pg <-->|Outbox| projector
+  projector -->|Events| mongo
+
+  class web clientNode
+  class api core
+  class pg,redis,media,mongo store
+  class classifier,projector worker
+  class ml,external service

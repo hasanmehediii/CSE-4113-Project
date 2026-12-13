@@ -26,6 +26,7 @@ from app.models.civic import (
     ComplaintVote,
     FalseReport,
     ModerationCase,
+    Notification,
     OutboxEvent,
     PointEntry,
     WorkerApplication,
@@ -103,7 +104,7 @@ def test_migration_snapshot_indexes_and_spatial_search(databases):
         assert migrated == fresh
         assert (
             snapshot.execute("SELECT version_num FROM alembic_version").fetchone()[0]
-            == "20261122_07"
+            == "20261213_09"
         )
         indexes = {
             r[0]
@@ -114,6 +115,8 @@ def test_migration_snapshot_indexes_and_spatial_search(databases):
             "ix_complaints_search",
             "uq_assignment_active",
             "ix_prediction_retry",
+            "ix_notifications_user_time",
+            "ix_notifications_user_unread",
         } <= indexes
         author = User(
             name="Geo integration", email="geo-integration@example.com", email_verified=True
@@ -425,3 +428,89 @@ def test_current_completion_migration_repairs_legacy_active_work_and_ambiguous_h
             assert db.get(Complaint, groups["active"][1]).status == "awaiting_confirmation"
     finally:
         engine.dispose()
+
+
+def test_notifications_deduplication_persistence_and_rollback(databases):
+    factory, _ = databases
+    with factory() as db:
+        citizen1 = User(name="Notif PG c1", email="notif-pg-c1@example.com", email_verified=True)
+        citizen2 = User(name="Notif PG c2", email="notif-pg-c2@example.com", email_verified=True)
+        mayor = User(name="Notif PG mayor", email="notif-pg-mayor@example.com", role="admin", email_verified=True)
+        worker_a = User(name="Notif PG wa", email="notif-pg-wa@example.com", role="worker", email_verified=True)
+        worker_b = User(name="Notif PG wb", email="notif-pg-wb@example.com", role="worker", email_verified=True)
+        db.add_all([citizen1, citizen2, mayor, worker_a, worker_b])
+        db.flush()
+        for worker in (worker_a, worker_b):
+            db.add(WorkerApplication(user_id=worker.id, status="approved", nid_digest=uuid.uuid4().hex))
+        root = service.create_complaint(db, citizen1, ComplaintInput(
+            title="PG notification drain", description="Standing water in the lane.",
+            separate_incident=True, address="Dhanmondi 12", latitude=23.751, longitude=90.375,
+            category_code="blocked_drain",
+        ))
+        service.create_complaint(db, citizen1, ComplaintInput(
+            title="PG duplicate citizen report", description="Same citizen reporting again.",
+            incident_id=root.id, address="Dhanmondi 12", latitude=23.751, longitude=90.375,
+            category_code="blocked_drain",
+        ))
+        service.create_complaint(db, citizen2, ComplaintInput(
+            title="PG witness report", description="Another citizen confirms blockage.",
+            incident_id=root.id, address="Dhanmondi 12", latitude=23.751, longitude=90.375,
+            category_code="blocked_drain",
+        ))
+        db.commit()
+        root_id, c1_id, c2_id, m_id, wa_id, wb_id = (
+            root.id, citizen1.id, citizen2.id, mayor.id, worker_a.id, worker_b.id
+        )
+
+    # Rolled-back assignment must persist zero notifications.
+    with factory() as db:
+        service.assign(db, db.get(User, m_id), root_id, wa_id)
+        db.rollback()
+    with factory() as db:
+        assert db.scalars(select(Notification).where(Notification.complaint_id == root_id)).all() == []
+
+    # Committed assignment -> reassignment -> completion.
+    with factory() as db:
+        first_assign = service.assign(db, db.get(User, m_id), root_id, wa_id)
+        # Retrying the same source_key must deduplicate cleanly.
+        assert service.notify(
+            db, wa_id, root_id, "assigned", f"assignment:{first_assign['id']}:assigned:{wa_id}"
+        ) is None
+        db.commit()
+
+    with factory() as db:
+        service.assign(db, db.get(User, m_id), root_id, wb_id, reassign=True)
+        db.commit()
+
+    with factory() as db:
+        service.resolve(db, db.get(User, wb_id), root_id, ResolutionInput(
+            comment="Cleared the blockage on site."
+        ))
+        db.commit()
+
+    # Verify exact persisted recipients, kinds, and read_at persistence across sessions.
+    with factory() as db:
+        by_user = {}
+        for row in db.scalars(
+            select(Notification)
+            .where(Notification.complaint_id == root_id)
+            .order_by(Notification.created_at.asc(), Notification.id.asc())
+        ):
+            by_user.setdefault(row.user_id, []).append(row.event_kind)
+        assert by_user == {
+            wa_id: ["assigned", "reassigned_away"],
+            wb_id: ["reassigned_to"],
+            c1_id: ["completion_submitted"],
+            c2_id: ["completion_submitted"],
+        }
+        c1_row = db.scalar(
+            select(Notification).where(Notification.user_id == c1_id, Notification.complaint_id == root_id)
+        )
+        c1_row.read_at = 1765600000
+        db.commit()
+
+    with factory() as db:
+        persisted = db.scalar(
+            select(Notification).where(Notification.user_id == c1_id, Notification.complaint_id == root_id)
+        )
+        assert persisted.read_at == 1765600000

@@ -9,7 +9,7 @@ import { Feedback } from "./CivicUI";
 
 interface Submission {
   id: string; title: string; description: string; address: string;
-  author_name: string; created_at: number; images: string[];
+  author_name: string; created_at: number; images: string[]; voice_note?: string | null;
 }
 export default function IncidentReports({ incidentId, total, reporters }: {
   incidentId: string; total: number; reporters: number;
@@ -25,6 +25,7 @@ export default function IncidentReports({ incidentId, total, reporters }: {
       <h3><Link href={`/complaints/${row.id}`}>{row.title}</Link></h3>
       <p>{row.author_name} · {date(row.created_at)}</p><p>{row.address}</p>
       <p className="civic-description">{row.description}</p>
+      {row.voice_note && <audio className="civic-voice-note" controls preload="none" src={mediaUrl(row.voice_note)} aria-label={tr("Reporter's voice note")}/>}
       <div className="civic-photos">{row.images.map(url => <a key={url} href={mediaUrl(url)} target="_blank" rel="noopener noreferrer"><Image src={mediaUrl(url)} width={640} height={400} alt={tr("Community report evidence")} unoptimized/></a>)}</div>
     </article>)}</div>
     <div className="civic-toolbar">

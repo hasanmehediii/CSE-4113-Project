@@ -1,9 +1,10 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { useApp } from "@/components/Providers";
 import {
-  architectureNodes, features, mapSources, repository, roadmap, sections, team, workflow,
+  architecture, features, mapSources, repository, roadmap, sections, team, workflow,
 } from "./content";
 import styles from "./docs.module.css";
 
@@ -16,9 +17,15 @@ const references = [
   ["TEAM_WORK_DISTRIBUTION.md", "Team responsibilities", "দলের দায়িত্ব"],
 ] as const;
 
+const diagramDimensions = {
+  en: { width: 1333, height: 557 },
+  bn: { width: 1468, height: 570 },
+} as const;
+
 export default function ProjectDocs() {
-  const { t } = useApp();
+  const { language, theme, t } = useApp();
   const localize = ([english, bangla]: readonly [string, string]) => t(english, bangla);
+  const diagramSrc = `/docs/architecture.${language}${theme === "dark" ? ".dark" : ""}.svg`;
 
   return (
     <main id="main" className={`container ${styles.page}`}>
@@ -73,24 +80,53 @@ export default function ProjectDocs() {
         <div className={styles.content}>
           <section id="architecture" aria-labelledby="docs-architecture-heading">
             <h2 id="docs-architecture-heading">{localize(sections.architecture)}</h2>
-            <figure
-              className={styles.diagram}
-              aria-label={t(
-                "The Next.js frontend calls FastAPI. The API connects to the ML service, PostgreSQL, Redis and background workers.",
-                "Next.js ফ্রন্টএন্ড FastAPI-তে অনুরোধ পাঠায়। API মেশিন লার্নিং সেবা, PostgreSQL, Redis ও ব্যাকগ্রাউন্ড প্রসেসের সঙ্গে কাজ করে।",
-              )}
-            >
-              <div className={styles.diagramGrid}>
-                {architectureNodes.map(([id, icon, title, description]) => (
-                  <div className={`${styles.diagramNode} ${styles[id]}`} key={id}>
-                    <span className={styles.nodeIcon} aria-hidden="true">{icon}</span>
-                    <h3>{localize(title)}</h3>
-                    <p>{localize(description)}</p>
+            <figure className={styles.diagram}>
+              <div className={styles.diagramViewport} role="region" aria-label={t("Architecture flowchart", "সিস্টেমের ফ্লোচার্ট")} tabIndex={0}>
+                <Image
+                  {...diagramDimensions[language]}
+                  src={diagramSrc}
+                  className={styles.diagramImage}
+                  alt={t(
+                    "Next.js calls FastAPI, which connects to data stores, external providers and the ML service. Workers process PostgreSQL jobs for classification and project events to MongoDB.",
+                    "Next.js থেকে FastAPI-তে অনুরোধ যায়। FastAPI ডেটা স্টোরেজ, বাইরের সেবা ও ML সেবা ব্যবহার করে। কর্মীরা PostgreSQL থেকে শ্রেণিবিন্যাসের জব নেয় এবং ইভেন্ট MongoDB-তে কপি করে।",
+                  )}
+                  unoptimized
+                />
+              </div>
+              <figcaption className={styles.diagramCaption}>
+                <span className={styles.diagramHint}>{t("Scroll sideways to explore", "পুরো চিত্র দেখতে পাশে স্ক্রল করুন")}</span>
+                <a href={diagramSrc} className={styles.reference} target="_blank" rel="noopener">
+                  {t("Open full-size diagram", "পূর্ণ আকারে চিত্র দেখুন")} <span aria-hidden="true">↗</span>
+                </a>
+              </figcaption>
+            </figure>
+            <details className={styles.diagramDetails}>
+              <summary>{t("Read architecture details", "সিস্টেমের বিস্তারিত পড়ুন")}</summary>
+              <dl className={styles.detailList}>
+                <div>
+                  <dt>{localize(architecture.frontend.title)}</dt>
+                  <dd>{localize(architecture.frontend.description)}</dd>
+                </div>
+                <div>
+                  <dt>{localize(architecture.api.title)}</dt>
+                  <dd>
+                    {t("The frontend sends REST requests to ", "ফ্রন্টএন্ড REST অনুরোধ পাঠায় ")}<code>/api/v1</code>{t(".", "-এ।")}
+                    <ul>{architecture.api.responsibilities.map(item => <li key={item[0]}>{localize(item)}</li>)}</ul>
+                  </dd>
+                </div>
+                {architecture.dependencies.map(([title, description]) => (
+                  <div key={title[0]}><dt>{localize(title)}</dt><dd>{localize(description)}</dd></div>
+                ))}
+                {architecture.pipelines.map(({ title, stages }) => (
+                  <div key={title[0]}>
+                    <dt>{localize(title)}</dt>
+                    <dd><ol>{stages.map(([name, description]) => (
+                      <li key={name[0]}><strong>{localize(name)}</strong> · {localize(description)}</li>
+                    ))}</ol></dd>
                   </div>
                 ))}
-                <div className={styles.rail} aria-hidden="true" />
-              </div>
-            </figure>
+              </dl>
+            </details>
           </section>
 
           <section id="features" aria-labelledby="docs-features-heading">
