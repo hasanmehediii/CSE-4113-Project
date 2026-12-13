@@ -78,7 +78,7 @@ test("citizen report → mayor assignment → worker completion → citizen veri
     await reporter.locator('textarea[name="description"]').fill("Synthetic browser smoke test: the drain is blocked and water is standing.");
     await reporter.locator('input[name="address"]').fill("Synthetic e2e location");
     // Report coordinates come from the device GPS fix; optionally link a catalog road.
-    await expect(reporter.getByText("Location selected")).toBeVisible();
+    await expect(reporter.getByText("Current location captured")).toBeVisible();
     await reporter.locator('select[name="road_id"]').selectOption({ index: 1 });
     // Keep each run's report separate even if an earlier run left a nearby incident.
     await reporter.locator('input[name="separate_incident"]').check();
