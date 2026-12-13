@@ -15,6 +15,7 @@ from app.models.civic import (
     ComplaintVote,
     FalseReport,
     ModerationCase,
+    Notification,
     OutboxEvent,
     PointEntry,
     Resolution,
@@ -39,6 +40,20 @@ DISLIKES_FOR_REVIEW = 5
 
 def event(db, event_type, aggregate_id, **payload):
     db.add(OutboxEvent(event_type=event_type, aggregate_id=aggregate_id, payload=payload))
+
+
+def notify(db, user_id, complaint_id, event_kind, source_key):
+    """Persist an idempotent in-transaction notification keyed by transition, event kind, and recipient."""
+    if db.scalar(select(Notification.id).where(Notification.source_key == source_key)):
+        return None
+    row = Notification(
+        user_id=user_id,
+        complaint_id=complaint_id,
+        event_kind=event_kind,
+        source_key=source_key,
+    )
+    db.add(row)
+    return row
 
 
 def get_complaint(db, complaint_id, lock=False):
@@ -660,6 +675,29 @@ def assign(db, actor, complaint_id, worker_id=None, *, reassign=False):
         worker_id=worker_id, source=source,
         previous_worker_id=previous.worker_id if previous else None,
     )
+    if previous:
+        notify(
+            db,
+            worker_id,
+            row.id,
+            "reassigned_to",
+            f"assignment:{assignment.id}:reassigned_to:{worker_id}",
+        )
+        notify(
+            db,
+            previous.worker_id,
+            row.id,
+            "reassigned_away",
+            f"assignment:{assignment.id}:reassigned_away:{previous.worker_id}",
+        )
+    else:
+        notify(
+            db,
+            worker_id,
+            row.id,
+            "assigned",
+            f"assignment:{assignment.id}:assigned:{worker_id}",
+        )
     return {"id": assignment.id, "worker_id": worker_id, "source": source}
 
 
@@ -687,6 +725,20 @@ def resolve(db, worker, complaint_id, data):
     set_incident_status(db, row, "awaiting_confirmation")
     db.flush()
     event(db, "resolution.submitted", resolution.id, complaint_id=row.id, worker_id=worker.id)
+    reporters = db.scalars(
+        select(Complaint.author_id)
+        .where(incident_members(row.id))
+        .distinct()
+        .order_by(Complaint.author_id)
+    ).all()
+    for reporter_id in reporters:
+        notify(
+            db,
+            reporter_id,
+            row.id,
+            "completion_submitted",
+            f"resolution:{resolution.id}:completion_submitted:{reporter_id}",
+        )
     return resolution_output(db, resolution)
 
 

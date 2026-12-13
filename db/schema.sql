@@ -164,6 +164,7 @@ CREATE TABLE complaints (
 	longitude FLOAT NOT NULL,
 	condition VARCHAR(10) NOT NULL,
 	status VARCHAR(30) NOT NULL,
+	voice_note VARCHAR(64),
 	verified_at BIGINT,
 	created_at BIGINT NOT NULL,
 	updated_at BIGINT NOT NULL,
@@ -263,6 +264,25 @@ CREATE TABLE complaint_votes (
 	FOREIGN KEY(complaint_id) REFERENCES complaints (id) ON DELETE CASCADE,
 	FOREIGN KEY(user_id) REFERENCES users (id)
 );
+
+CREATE TABLE notifications (
+	id VARCHAR(36) NOT NULL,
+	user_id VARCHAR(36) NOT NULL,
+	complaint_id VARCHAR(36) NOT NULL,
+	event_kind VARCHAR(40) NOT NULL,
+	source_key VARCHAR(160) NOT NULL,
+	created_at BIGINT NOT NULL,
+	read_at BIGINT,
+	PRIMARY KEY (id),
+	CONSTRAINT ck_notification_event_kind CHECK (event_kind IN ('assigned','reassigned_to','reassigned_away','completion_submitted')),
+	FOREIGN KEY(user_id) REFERENCES users (id),
+	FOREIGN KEY(complaint_id) REFERENCES complaints (id),
+	UNIQUE (source_key)
+);
+
+CREATE INDEX ix_notifications_user_time ON notifications (user_id, created_at);
+
+CREATE INDEX ix_notifications_user_unread ON notifications (user_id, read_at);
 
 CREATE TABLE resolutions (
 	id VARCHAR(36) NOT NULL,
@@ -370,5 +390,5 @@ INSERT INTO complaint_categories (code, label, base_priority) VALUES
 ('traffic_jam', 'Traffic jam', 50),
 ('other', 'Other civic issue', 40);
 CREATE TABLE alembic_version (version_num varchar(32) PRIMARY KEY);
-INSERT INTO alembic_version VALUES ('20261122_07');
+INSERT INTO alembic_version VALUES ('20261213_09');
 COMMIT;
