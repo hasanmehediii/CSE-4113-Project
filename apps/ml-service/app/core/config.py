@@ -14,6 +14,7 @@ class Settings(BaseSettings):
     app_name: str = "DubsiBhai ML Service"
     model_path: Path = REPO_ROOT / "apps/ml-service/weights/classifier.joblib"
     road_risk_model_path: Path = REPO_ROOT / "apps/ml-service/weights/road-risk.joblib"
+    road_forecast_model_path: Path = REPO_ROOT / "apps/ml-service/weights/road-forecast.joblib"
     # Open-source Whisper speech-to-text (faster-whisper, MIT). "small" handles Bangla and
     # English on CPU; "base" is faster but weaker in Bangla. Downloaded once on first use.
     whisper_model: str = "small"

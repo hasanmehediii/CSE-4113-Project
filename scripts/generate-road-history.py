@@ -8,8 +8,11 @@ in the previous 3 hours ("none", "light", "heavy"). The rain-conditioned values 
 API combine current weather with history. Synthetic demonstration data, not a record of
 Dhaka; replace it with real observations later. Deterministic: same seed, same file.
 
-    python scripts/generate-road-history.py            # writes packages/data/dhaka-road-history.json
-    python scripts/generate-road-history.py --check    # fails if the checked-in file is out of date
+The same run also writes the timestamped hours behind that profile for the forecast roads
+(Airport Road and Mirpur Road), which train the 60-minute forecast in apps/ml-service.
+
+    python scripts/generate-road-history.py            # writes packages/data/dhaka-road-history*.{json,csv}
+    python scripts/generate-road-history.py --check    # fails if a checked-in file is out of date
 """
 import argparse
 import json
@@ -23,6 +26,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 CATALOG = ROOT / "packages/data/dhaka-main-roads.json"
 OUTPUT = ROOT / "packages/data/dhaka-road-history.json"
+HOURLY_OUTPUT = ROOT / "packages/data/dhaka-road-history-hourly.csv"
+# Roads with timestamped history. Other roads show "insufficient history" in the forecast.
+HOURLY_ROADS = ["dhaka-airport-north", "dhaka-airport-south",
+                "dhaka-mirpur-north", "dhaka-mirpur-central", "dhaka-mirpur-south"]
 SEED = 2026
 START, END = date(2024, 1, 1), date(2025, 12, 31)
 
@@ -80,7 +87,8 @@ def rain_hours(rng: random.Random, day: date) -> list[float]:
     return rain
 
 
-def simulate(roads: list[dict]):
+def simulate(roads: list[dict], hourly: list | None = None):
+    """Count simulated hours per bucket; `hourly` also collects (day, hour, rain, states)."""
     # City rain and each road draw from separate seeded streams, so adding or reordering
     # catalog roads never changes another road's simulated history.
     rng = random.Random(SEED)
@@ -98,6 +106,7 @@ def simulate(roads: list[dict]):
             band = rain_band(sum(recent))
             for key in (base + ("any",), base + (band,)):
                 samples[key] = samples.get(key, 0) + 1
+            states = {}
             for road in roads:
                 flood, busy = road["flood_factor"], road["traffic_factor"]
                 # Standing water builds with rain, more on flood-prone roads, and drains each hour.
@@ -107,10 +116,13 @@ def simulate(roads: list[dict]):
                 chance = base_traffic(hour, key[1]) * (0.55 + 0.5 * busy)
                 chance += (0.18 if rain[hour] > 2 else 0) + (0.22 if waterlogged else 0)
                 jammed = own.random() < min(0.97, chance)
+                states[road["id"]] = (int(jammed), int(waterlogged))
                 for hazard, happened in (("traffic", jammed), ("waterlogging", waterlogged)):
                     bucket = counts[road["id"]][hazard]
                     for key in (base + ("any",), base + (band,)):
                         bucket[key] = bucket.get(key, 0) + int(happened)
+            if hourly is not None:
+                hourly.append((day, hour, rain[hour], states))
         day += timedelta(days=1)
     return counts, samples
 
@@ -126,9 +138,19 @@ def rate(counts: dict, samples: dict, season: str, day_type: str, hour: int, ban
     return rate(counts, samples, season, day_type, hour, "any")
 
 
-def build() -> dict:
+def hourly_csv(hourly: list) -> str:
+    """One row per simulated Dhaka hour; traffic and water are 1 when jammed or waterlogged."""
+    header = ["at", "rain_mm", *(f"{road}.{hazard}" for road in HOURLY_ROADS for hazard in ("traffic", "waterlogging"))]
+    lines = [",".join(header)]
+    for day, hour, rain, states in hourly:
+        values = [str(value) for road in HOURLY_ROADS for value in states[road]]
+        lines.append(",".join([f"{day.isoformat()}T{hour:02d}:00:00+06:00", f"{rain:.1f}", *values]))
+    return "\n".join(lines) + "\n"
+
+
+def build(hourly: list | None = None) -> dict:
     roads = json.loads(CATALOG.read_text("utf-8"))
-    counts, samples = simulate(roads)
+    counts, samples = simulate(roads, hourly)
     bands = ("any", "none", "light", "heavy")
     profile = {}
     for road in roads:
@@ -160,17 +182,23 @@ def build() -> dict:
 
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--check", action="store_true", help="verify the checked-in file is up to date")
+    parser.add_argument("--check", action="store_true", help="verify the checked-in files are up to date")
     args = parser.parse_args(argv)
-    text = json.dumps(build(), ensure_ascii=False, separators=(",", ":")) + "\n"
+    hourly: list = []
+    files = {OUTPUT: json.dumps(build(hourly), ensure_ascii=False, separators=(",", ":")) + "\n"}
+    files[HOURLY_OUTPUT] = hourly_csv(hourly)
     if args.check:
-        if OUTPUT.read_text("utf-8") != text:
-            print(f"{OUTPUT.relative_to(ROOT)} is out of date; rerun scripts/generate-road-history.py")
+        outdated = [path for path, text in files.items()
+                    if not path.is_file() or path.read_text("utf-8") != text]
+        for path in outdated:
+            print(f"{path.relative_to(ROOT)} is out of date; rerun scripts/generate-road-history.py")
+        if outdated:
             return 1
         print("road history is up to date")
         return 0
-    OUTPUT.write_text(text, encoding="utf-8")
-    print(f"wrote {OUTPUT.relative_to(ROOT)} ({len(text) // 1024} KB)")
+    for path, text in files.items():
+        path.write_text(text, encoding="utf-8", newline="\n")
+        print(f"wrote {path.relative_to(ROOT)} ({len(text) // 1024} KB)")
     return 0
 
 

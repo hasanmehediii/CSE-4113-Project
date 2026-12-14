@@ -6,22 +6,65 @@ dataset](ROAD_DATASET_TRAINING.md) for the current features, fixed time partitio
 forecast horizons, mapping and deployment commands. The generator described below
 is the optional legacy baseline; select it explicitly with `--generate`.
 
-Open `/map`. The page has four views:
+Open `/map`. The page has six views:
 
 1. **Community reports**: public complaints and recent road observations; refreshed every 20 seconds.
 2. **Road updates**: tap a highlighted corridor or choose a road in the searchable list. The selected segment shows its endpoints and a quick reporting form. Signed-in contributors can report a blocked/difficult or clear/passable road, or file a complaint. Submissions use the existing authenticated, CSRF-protected complaints workflow and persist the selected `road_id`.
 3. **Predicted risk**: choose a date/time in **Asia/Dhaka (UTC+6)** and scenario rainfall in **mm in one hour**, then run inference. Switch between rainwater obstruction and traffic congestion. Dashed lines separate model output visually from observations. Gray means no prediction; green <35%, amber 35–64%, red ≥65%. Changing inputs hides the old result until inference runs again.
 4. **Traffic & water**: traffic and waterlogging for each main road from three separate sources, chosen with the source buttons; see [Traffic & water view](#traffic--water-view).
+5. **Complaint counts**: roads coloured by unresolved complaint reports; see [Complaint counts](#complaint-counts).
+6. **Next 60 minutes**: a traffic and waterlogging forecast from simulated road history; see [60-minute forecast](#60-minute-forecast).
+
+Only views 1 and 2 show the live marker, because they show what people observed. Forecast and scenario lines are dashed.
+
+## Shared definitions
+
+The map and the [worker queue](WORKER_URGENCY.md) use the same road IDs and report set.
+
+| Term | Definition |
+| --- | --- |
+| Road ID | `id` in `packages/data/dhaka-main-roads.json`, for example `dhaka-airport-north` or `dhaka-mirpur-central`. A grouped report counts on the road of its original incident. |
+| `open_reports` | Valid complaint reports attached to active incidents, including grouped reports. False, resolved and hidden reports and road observations are excluded. |
+| `open_complaints` | Distinct active incidents. Eight reports about one blockage are 8 `open_reports` and 1 `open_complaints`, so still one repair job. |
+| Live window | A citizen observation describes a road for **4 hours**. |
+| Stale | The observation is older than 4 hours. Its time is still shown, its condition is not. |
+| Worker surge window | The worker queue separately counts reporters in the last 30 minutes. |
+
+`GET /api/v1/map/roads` returns the counts with `condition_source` (`complaints`, `observation`, `repair` or null), `last_observed_at` and `observation_expires_at`. Road updates expire after 4 hours in every view. A confirmed repair still shows as good for 24 hours. The page refreshes every 20 seconds and also checks the expiry time itself, so an observation expires even if a refresh fails.
+
+## Complaint counts
+
+Colours follow `open_reports`. `GET /api/v1/map/complaint-scale` returns the ranges, and both the legend and the road details use them.
+
+| Reports | 0 | 1–2 | 3–5 | 6 or more | Count missing |
+| --- | --- | --- | --- | --- | --- |
+| Colour | light blue | amber | orange | dark red | gray |
+
+Change the ranges with `MAP_COMPLAINT_THRESHOLDS` in `.env`. It takes three ascending numbers starting at 1, such as `[1,5,10]`, and needs an API restart.
+
+## 60-minute forecast
+
+`GET /api/v1/map/predictions?mode=forecast` forecasts traffic and waterlogging 60 minutes after the issue time. `at` sets the issue time (default now, up to seven days away). The response gives `issued_at`, `target_at`, `model_version`, `data_source`, the held-out `evaluation` and a status per road.
+
+Airport Road and Mirpur Road (five road IDs) have timestamped history. Every other road returns `insufficient_history` with no number.
+
+The forecast uses only what was known at the issue time: the Dhaka hour, weekday and season of the target, citizen reports from the 4 hours before it, and Open-Meteo rainfall when it is issued now. Missing reports or weather do not block it. If the ML service is down this view shows an error, and the other views keep working.
+
+The history is **synthetic**, so this demonstrates the method and says nothing about accuracy on real roads. See the [model report](../model-reports/road-forecast-60m.md) for results and training commands.
+
+![Complaint counts on the map](map-complaint-counts.png)
+
+![60-minute forecast on the map](map-next-60-minutes.png)
 
 Only curated Dhaka main roads are selectable. Residential lanes and block roads are excluded from the road catalog for this map. The ordinary base map can still show local streets as geographic context. Existing reports elsewhere in Dhaka remain available in the community view.
 
 ## Traffic & water view
 
-`GET /api/v1/map/road-status` returns, for every main road and for both hazards (traffic jam and waterlogging), three independent values. The map colours roads by the selected source and hazard, and the road list shows all three side by side. The view refreshes every minute. A failing source never hides the others.
+`GET /api/v1/map/road-status` returns, for every main road and for both hazards (traffic jam and waterlogging), three independent values. The map colours roads by the selected source and hazard, and the road list shows all three side by side. The view refreshes every 20 seconds. A failing source never hides the others.
 
 | Source | What it is | Rule |
 | --- | --- | --- |
-| **Reported · last 4 h** | Citizens' complaints and road updates on that road | Reports from the last 4 hours count; false and resolved reports, reports by blocked accounts and unverified reports under dislike review are excluded. The newest report per road and hazard decides: a problem report shows **Reported** until 4 hours after it, a newer "Clear / passable" update shows **Reported clear**. Waterlogging uses the `road_flooding` and `waterlogging_recurring` categories; traffic uses the new `traffic_jam` category (older "Traffic / obstruction" road updates filed as `other` are still recognised). |
+| **Reported · last 4 h** | Citizens' complaints and road updates on that road | Reports from the last 4 hours count; false and resolved reports, reports by blocked accounts and unverified reports under dislike review are excluded. The newest report per road and hazard decides: a problem report shows **Reported** until 4 hours after it, a newer "Clear / passable" update shows **Reported clear**, also for 4 hours. After that the road shows **Stale** with the time of the last observation, and after 24 hours **No recent report**. Waterlogging uses the `road_flooding` and `waterlogging_recurring` categories; traffic uses the new `traffic_jam` category (older "Traffic / obstruction" road updates filed as `other` are still recognised). |
 | **Usual at this time** | A **synthetic** history: `packages/data/dhaka-road-history.json` | Share of simulated hours with a jam or waterlogging for the road, the Dhaka season, the day type (Sunday–Thursday, Friday, Saturday) and the hour. Traffic: high ≥ 60%, moderate ≥ 30%; waterlogging (rarer): high ≥ 25%, moderate ≥ 10%. Optional `?at=` picks another time within a year. |
 | **Now · weather + history** | A **prediction**: current rainfall from [Open-Meteo](https://open-meteo.com/) (an open-source weather API with no key) applied to the synthetic history | One request for all road centres plus the city centre every 10 minutes (cached; a failed refresh shows the last result for up to an hour). The rain in the previous 3 hours sets a band (none < 0.5 mm ≤ light < 8 mm ≤ heavy), and the value is the history's share of hours with a jam or waterlogging for this road, season, day type, hour **and rain band**. Same high/moderate thresholds as above. |
 
@@ -73,10 +116,12 @@ This avoids another deployment, environment, and monitoring stack for a small CP
 | Endpoint | Purpose |
 | --- | --- |
 | `GET /api/v1/map/predictions?at=<ISO timestamp with offset>&rainfall_mm=25` | Public core API proxy; validates rainfall and a time within seven days of now |
+| `GET /api/v1/map/predictions?mode=forecast` | [60-minute forecast](#60-minute-forecast) from road history and recent observations |
+| `POST /road-forecast/predict`, `GET /road-forecast/model` on ML | Internal 60-minute inference, and its version and evaluation |
 | `POST /road-risk/predict` on ML | Internal inference, body `{"at":"2026-10-20T18:00:00+06:00","rainfall_mm":25}` |
 | `GET /road-risk/model` on ML | Version, dataset hash, evaluation and limitations |
 
-Missing or incompatible road-risk weights produce 503 for prediction while complaint classification and liveness remain independent. The 503 `detail` states whether the file is missing, unreadable or incompatible (for example, its road mapping no longer matches the catalog) and which training command to run. `/ready` continues to mean the complaint classifier is ready; it does not promise that the road model is loaded, but its `road_risk_model` field shows `loaded` or the road-risk load error.
+Missing or incompatible road-risk weights produce 503 for prediction while complaint classification and liveness remain independent. The 503 `detail` states whether the file is missing, unreadable or incompatible (for example, its road mapping no longer matches the catalog) and which training command to run. `/ready` continues to mean the complaint classifier is ready; it does not promise that the road model is loaded, but its `road_risk_model` and `road_forecast_model` fields show `loaded` or the load error.
 
 ## Generate and train
 

@@ -34,6 +34,8 @@ class Settings(BaseSettings):
     google_client_id: str = ""
     frontend_url: str = "http://localhost:3000"
     trusted_proxy_cidrs: list[str] = []
+    # Active reports per road where each of the map's three complaint colours starts.
+    map_complaint_thresholds: list[int] = [1, 3, 6]
     smtp_host: str = "localhost"
     smtp_port: int = 1025
     smtp_username: str = ""
@@ -77,6 +79,9 @@ class Settings(BaseSettings):
                 raise ValueError("Production requires explicit HTTPS frontend origins")
             if "local-dev-only" in self.database_url or self.smtp_host == "localhost":
                 raise ValueError("Production requires a configured database and mail server")
+        thresholds = self.map_complaint_thresholds
+        if len(thresholds) != 3 or thresholds[0] != 1 or not thresholds[0] < thresholds[1] < thresholds[2]:
+            raise ValueError("MAP_COMPLAINT_THRESHOLDS must be three ascending numbers starting at 1")
         for cidr in self.trusted_proxy_cidrs:
             ipaddress.ip_network(cidr)
         return self

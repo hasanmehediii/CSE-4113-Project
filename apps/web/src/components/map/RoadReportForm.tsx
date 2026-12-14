@@ -5,11 +5,15 @@ import { useApp } from "@/components/Providers";
 import { mutate } from "@/lib/api-client";
 import { message, type Road } from "@/lib/civic";
 import { useCivicLocale } from "@/hooks/useCivicLocale";
+import { useNow } from "@/hooks/useNow";
 import IncidentChoice from "../IncidentChoice";
+
+const SOURCES = { complaints: "Unresolved complaints", observation: "Citizen road update", repair: "Confirmed repair" };
 
 export default function RoadReportForm({ road, onSaved, onClose }: { road: Road; onSaved: () => void; onClose: () => void }) {
   const { user, loading } = useApp();
-  const { tr, label, date } = useCivicLocale();
+  const { tr, label, date, number } = useCivicLocale();
+  const now = useNow();
   const [kind, setKind] = useState("road_update");
   const [condition, setCondition] = useState("bad");
   const [cause, setCause] = useState("road_flooding");
@@ -43,6 +47,11 @@ export default function RoadReportForm({ road, onSaved, onClose }: { road: Road;
     <div className="road-selection-top"><span>{tr("SELECTED ROAD")}</span><button type="button" aria-label={tr("Close road selection")} onClick={onClose}>×</button></div>
     <h3>{road.name}</h3><p className="road-endpoints">{road.segment_from ? `${road.segment_from} → ${road.segment_to}` : tr("Main road")}</p>
     <div className="road-current"><span className={`civic-badge ${road.condition}`}>{label(road.condition)}</span><span>{road.last_report_at ? date(road.last_report_at) : tr("No recent observations")}</span></div>
+    <dl className="road-facts">
+      {road.condition_source && <div><dt>{tr("Based on")}</dt><dd>{tr(SOURCES[road.condition_source])}</dd></div>}
+      {road.last_observed_at != null && <div><dt>{tr("Last observed")}</dt><dd>{date(road.last_observed_at)}{road.observation_expires_at != null && road.observation_expires_at <= now && <> · <strong>{tr("Stale")}</strong> ({tr("older than 4 hours")})</>}</dd></div>}
+      <div><dt>{tr("Complaints")}</dt><dd>{typeof road.open_reports === "number" ? `${tr("Reports")}: ${number(road.open_reports)} · ${tr("Repair jobs")}: ${number(road.open_complaints)}` : tr("Complaint data is missing for this road.")}</dd></div>
+    </dl>
     {saved ? <div role="status" className="road-saved">{tr("Your update is on the map.")} <Link href={`/complaints/${saved}`}>{tr("View report")} →</Link><button type="button" onClick={() => setSaved("")}>{tr("Add another update")}</button></div> : <>
       <div className="road-form-tabs" role="group" aria-label={tr("Report type")}><button type="button" aria-pressed={kind === "road_update"} onClick={() => setKind("road_update")}>{tr("Quick update")}</button><button type="button" aria-pressed={kind === "complaint"} onClick={() => setKind("complaint")}>{tr("File a complaint")}</button></div>
       <form className="road-report-form" onSubmit={submit}>

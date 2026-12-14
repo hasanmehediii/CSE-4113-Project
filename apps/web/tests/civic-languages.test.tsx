@@ -35,6 +35,11 @@ let uploads: string[] = [];
 let voiceUpload: Record<string, unknown> = {};
 let predictionQuery = "";
 let roadStatusWeather = "live";
+// Issue #21 fixtures: how many seconds until the community report expires, and report counts per road.
+let reportExpiresIn = 3 * 3600;
+let roadFields: Record<string, unknown>[] = [{}, {}];
+let forecastQueries: URLSearchParams[] = [];
+let forecastDown = false;
 let predictionFailures = 0;
 // Scripted /map/predictions responses, used in order before the default success body.
 let predictionScript: ((url: URL) => Response)[] = [];
@@ -73,7 +78,7 @@ before(async () => {
     const url = new URL(String(input));
     const path = url.pathname;
     if (path.endsWith("/map/road-status")) {
-      const expires = Math.floor(Date.now() / 1000) + 3 * 3600;
+      const expires = Math.floor(Date.now() / 1000) + reportExpiresIn;
       const community = (status: string, reports = 0) => ({ status, reports, clear_reports: status === "clear" ? 1 : 0, last_report_at: expires - 3600, expires_at: status === "reported" ? expires : null });
       const weather = roadStatusWeather === "live";
       return new Response(JSON.stringify({ generated_at: new Date().toISOString(), sources: {
@@ -84,6 +89,26 @@ before(async () => {
         { road_id: "bad-road", community: { traffic: community("reported", 2), waterlogging: community("none") }, historical: { traffic: { probability: .88, level: "high" }, waterlogging: { probability: .12, level: "moderate" } }, weather: weather ? { rain_mm_1h: 6, rain_mm_3h: 18.5, observed_at: "2026-07-13T18:00", rain_band: "heavy", traffic: { probability: .55, level: "moderate" }, waterlogging: { probability: .95, level: "high" } } : null },
         { road_id: "good-road", community: { traffic: community("clear"), waterlogging: community("none") }, historical: { traffic: { probability: .2, level: "low" }, waterlogging: { probability: 0, level: "low" } }, weather: weather ? { rain_mm_1h: 0, rain_mm_3h: 0, observed_at: "2026-07-13T18:00", rain_band: "none", traffic: { probability: .1, level: "low" }, waterlogging: { probability: .02, level: "low" } } : null },
       ] }));
+    }
+    if (path.endsWith("/map/complaint-scale")) {
+      return Response.json({ ranges: [{ min: 0, max: 0 }, { min: 1, max: 2 }, { min: 3, max: 5 }, { min: 6, max: null }] });
+    }
+    if (path.endsWith("/map/predictions") && url.searchParams.get("mode") === "forecast") {
+      forecastQueries.push(url.searchParams);
+      if (forecastDown) return Response.json({ detail: "Road prediction service is not reachable. Start the ML service, then try again." }, { status: 503 });
+      const issued = new Date(url.searchParams.get("at") || Date.now());
+      const late = issued.getUTCHours() >= 10 && issued.getUTCHours() < 18;   // 16:00 to midnight in Dhaka
+      return Response.json({
+        issued_at: issued.toISOString(), target_at: new Date(issued.getTime() + 3600_000).toISOString(),
+        data_source: "synthetic", model_version: "road-forecast-test",
+        evaluation: { train_period: ["2024-01-01T04:00:00+06:00", "2024-12-31T23:00:00+06:00"], test_period: ["2025-01-01T00:00:00+06:00", "2025-12-31T23:00:00+06:00"], training_samples: 43900, test_samples: 43800,
+          hazards: { traffic: { brier: .1542, baseline_brier: .1648 }, waterlogging: { brier: .0216, baseline_brier: .0418 } } },
+        inputs: { roads_with_reports: 1, weather: "live" },
+        roads: [
+          { road_id: "bad-road", status: "ok", observations: { traffic: { status: "reported", last_report_at: Math.floor(Date.now() / 1000) - 600 } }, traffic: late ? { probability: .72, level: "high" } : { probability: .05, level: "low" }, waterlogging: { probability: .12, level: "moderate" } },
+          { road_id: "good-road", status: "insufficient_history", observations: {}, traffic: { probability: null, level: "unknown" }, waterlogging: { probability: null, level: "unknown" } },
+        ],
+      });
     }
     if (path.endsWith("/map/predictions")) {
       predictionQuery = url.search;
@@ -152,8 +177,8 @@ before(async () => {
         { id: "disliked-case", complaint_id: "report", subject_name: "Disliked subject name", kind: "disliked_report", evidence: [], votes: { likes: 1, dislikes: 5, worker_confirmations: 0 } },
       ]
       : path.endsWith("/map/roads") && mapFixtures ? [
-        { id: "bad-road", name: "Dhanmondi Road 12", condition: "bad", open_complaints: 2, historical_reports_90d: 4, sensitivity: "high", latitude: 23.75, longitude: 90.37, ...(lineFixtures ? { path: [[23.75, 90.37], [23.76, 90.38]], paths: [[[23.75, 90.37], [23.755, 90.375]], [[23.757, 90.377], [23.76, 90.38]]], segment_from: "South junction", segment_to: "North junction" } : {}) },
-        { id: "good-road", name: "Mirpur 10", condition: "good", open_complaints: 0, historical_reports_90d: 1, sensitivity: "normal", latitude: 23.81, longitude: 90.36 },
+        { id: "bad-road", name: "Dhanmondi Road 12", condition: "bad", open_complaints: 2, historical_reports_90d: 4, sensitivity: "high", latitude: 23.75, longitude: 90.37, ...(lineFixtures ? { path: [[23.75, 90.37], [23.76, 90.38]], paths: [[[23.75, 90.37], [23.755, 90.375]], [[23.757, 90.377], [23.76, 90.38]]], segment_from: "South junction", segment_to: "North junction" } : {}), ...roadFields[0] },
+        { id: "good-road", name: "Mirpur 10", condition: "good", open_complaints: 0, historical_reports_90d: 1, sensitivity: "normal", latitude: 23.81, longitude: 90.36, ...roadFields[1] },
       ]
       : path.endsWith("/complaints") && mapFixtures ? [
         { id: "bad-report", title: "Drain overflowing", description: "Drain overflowing this morning", address: "Dhanmondi Road 12", kind: "complaint", condition: "bad", status: "assigned", category_code: "blocked_drain", latitude: 23.75, longitude: 90.37 },
@@ -197,6 +222,10 @@ afterEach(async () => {
   predictionQuery = "";
   predictionFailures = 0;
   roadStatusWeather = "live";
+  reportExpiresIn = 3 * 3600;
+  roadFields = [{}, {}];
+  forecastQueries = [];
+  forecastDown = false;
   predictionScript = [];
   destination = "";
   userRole = "citizen";
@@ -1040,6 +1069,105 @@ test("traffic & water compares community, historical and Open-Meteo sources", as
   await toggle();
   assert.deepEqual(badges(), ["বেশি", "কম"]);
   assert.ok(content().includes("এখন · আবহাওয়া + ইতিহাস") && content().includes("এখন জলাবদ্ধতার সম্ভাবনা"));
+});
+
+async function openLayer(index: number, ready: string) {
+  await act(async () => { document.querySelectorAll<HTMLButtonElement>(".road-mode-tabs button")[index].click(); });
+  for (let attempt = 0; attempt < 50 && !document.querySelector(ready); attempt++) {
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 20)); });
+  }
+}
+const lineColors = () => [...document.querySelectorAll<SVGElement>("path.leaflet-interactive")].map(path => path.getAttribute("stroke"));
+const legend = () => document.querySelector(".city-map-board-footer .map-legend")!.textContent!;
+
+test("complaint counts colour each boundary and separate zero from missing data in both languages (issue #21)", async () => {
+  const { complaintLevel } = await import("../src/lib/road-layers");
+  const scale = { ranges: [{ min: 0, max: 0 }, { min: 1, max: 2 }, { min: 3, max: 5 }, { min: 6, max: null }] };
+  const level = (open_reports?: number | null) => complaintLevel({ open_reports } as Parameters<typeof complaintLevel>[0], scale);
+  assert.deepEqual([0, 1, 2, 3, 5, 6, 40].map(level), [0, 1, 1, 2, 2, 3, 3]);
+  assert.deepEqual([level(undefined), level(null)], [null, null]);
+
+  mapFixtures = true;
+  roadFields = [{ open_reports: 8, open_complaints: 1 }, {}];
+  await mount(CityMap);
+  await openLayer(4, ".city-map-board-footer .map-legend b");
+  const rows = () => [...document.querySelectorAll(".road-status-list .road-status-row")].map(row => row.textContent!);
+  await act(async () => { await new Promise(resolve => setTimeout(resolve, 50)); });
+  assert.ok(rows()[0].includes("Reports: 8 · Repair jobs: 1 · Range 6+"), rows()[0]);
+  assert.ok(rows()[1].includes("—") && rows()[1].includes("Complaint data is missing"), rows()[1]);
+  assert.deepEqual(lineColors(), ["#8f1d1b", "#667884"]);
+  assert.equal(legend(), "● 0● 1–2● 3–5● 6+● No datareports per road");
+  assert.equal(document.querySelector(".city-map-live-dot"), null);
+  await act(async () => { document.querySelector<HTMLButtonElement>(".road-status-row")!.click(); });
+  assert.ok(document.querySelector(".road-selection .road-facts")!.textContent!.includes("Reports: 8 · Repair jobs: 1"));
+  await toggle();
+  assert.ok(rows()[0].includes("অভিযোগ: ৮ · মেরামতের কাজ: ১ · সীমা ৬+"), rows()[0]);
+  assert.ok(legend().startsWith("● ০● ১–২● ৩–৫● ৬+"), legend());
+});
+
+test("expired observations turn stale with their last time, without a reload (issue #21)", async () => {
+  mapFixtures = true;
+  reportExpiresIn = -60;   // the server answered before the report expired; nothing newer has arrived
+  roadFields = [{}, { condition_source: "observation", last_observed_at: Math.floor(Date.now() / 1000) - 4 * 3600 - 60, observation_expires_at: Math.floor(Date.now() / 1000) - 60 }];
+  await mount(CityMap);
+  assert.deepEqual([...document.querySelectorAll(".city-map-stats strong")].map(element => element.textContent), ["2", "1", "0", "2"]);
+  await act(async () => { document.querySelectorAll<HTMLButtonElement>(".road-mode-tabs button")[1].click(); });
+  await act(async () => { document.querySelectorAll<HTMLButtonElement>(".city-map-road")[1].click(); });
+  const facts = document.querySelector(".road-selection .road-facts")!.textContent!;
+  assert.ok(facts.includes("Last observed") && facts.includes("Stale (older than 4 hours)"), facts);
+  await openLayer(3, ".road-status-badge");
+  const first = () => document.querySelector(".road-status-list .road-status-row")!.textContent!;
+  assert.ok(first().includes("Stale") && first().includes("Last observed: "), first());
+  assert.equal(lineColors()[0], "#667884");
+  await toggle();
+  assert.ok(first().includes("পুরোনো তথ্য") && first().includes("সর্বশেষ দেখা: "), first());
+});
+
+test("the 60-minute forecast shows target time, source, evaluation and insufficient history (issue #21)", async () => {
+  mapFixtures = true;
+  await mount(CityMap);
+  await openLayer(5, ".road-forecast-facts");
+  const badges = () => [...document.querySelectorAll(".road-next-hour .road-status-badge")].map(badge => badge.textContent);
+  assert.equal(forecastQueries[0].get("at"), null);
+  await act(async () => { document.querySelectorAll<HTMLButtonElement>(".road-next-hour .road-form-tabs button")[1].click(); });
+  async function from(value: string) {
+    const input = document.querySelector<HTMLInputElement>('.road-next-hour input[type="datetime-local"]')!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, "value")!.set!.call(input, value);
+      input.dispatchEvent(new dom.window.Event("input", { bubbles: true }));
+    });
+    await act(async () => { document.querySelector(".road-next-hour form")!.dispatchEvent(new dom.window.Event("submit", { bubbles: true, cancelable: true })); });
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 50)); });
+  }
+  await from("2026-07-13T03:30");
+  assert.equal(forecastQueries.at(-1)!.get("at"), "2026-07-13T03:30:00+06:00");
+  assert.deepEqual(badges(), ["5% · Low", "Insufficient history"]);
+  await from("2026-07-13T17:30");
+  assert.deepEqual(badges(), ["72% · High", "Insufficient history"]);
+  const facts = document.querySelector(".road-forecast-facts")!.textContent!;
+  for (const text of ["13 Jul", "18:30", "Synthetic road history", "road-forecast-test", "Brier score 0.154", "road-by-hour average 0.165", "trained on 2024, tested on 2025"]) assert.ok(facts.includes(text), `${text} in ${facts}`);
+  assert.deepEqual(lineColors(), ["#c03938", "#667884"]);
+  assert.ok(content().includes("not a live observation") && !document.querySelector(".city-map-live-dot"));
+  await toggle();
+  assert.deepEqual(badges(), ["৭২% · বেশি", "পর্যাপ্ত ইতিহাস নেই"]);
+  assert.ok(document.querySelector(".road-forecast-facts")!.textContent!.includes("০.১৫৪"));
+});
+
+test("a forecast outage leaves the live and complaint layers working (issue #21)", async () => {
+  mapFixtures = true;
+  forecastDown = true;
+  roadFields = [{ open_reports: 3, open_complaints: 2 }, { open_reports: 0 }];
+  await mount(CityMap);
+  await openLayer(5, ".road-next-hour .alert.error");
+  assert.ok(content().includes("Road prediction service is not reachable"));
+  assert.ok(content().includes("Live updates and complaint counts still work"));
+  // No forecast is drawn as "no data", never as the live condition.
+  assert.deepEqual(lineColors(), ["#667884", "#667884"]);
+  await openLayer(4, ".city-map-board-footer .map-legend b");
+  await act(async () => { await new Promise(resolve => setTimeout(resolve, 50)); });
+  assert.deepEqual(lineColors(), ["#d9641e", "#6aa6cc"]);
+  await act(async () => { document.querySelectorAll<HTMLButtonElement>(".road-mode-tabs button")[0].click(); });
+  assert.equal(document.querySelectorAll(".city-map-report").length, 2);
 });
 
 test("an Open-Meteo outage leaves the other sources working", async () => {
