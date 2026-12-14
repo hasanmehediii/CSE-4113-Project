@@ -11,6 +11,7 @@ MODELS = {
     # state attribute: (display name, training command)
     "classifier": ("Classifier", "python -m app.train"),
     "road_risk": ("Road-risk model", "python -m app.train_road_risk"),
+    "road_forecast": ("Road-forecast model", "python -m app.train_road_forecast"),
 }
 
 
