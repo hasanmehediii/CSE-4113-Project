@@ -1,6 +1,7 @@
 """Traffic and waterlogging status for the map's main roads from three separate sources.
 
-- community: citizens' reports on the road in the last 4 hours (observations);
+- community: citizens' reports on the road in the last 4 hours (observations), then
+  "stale" with the last observation time for the rest of the day;
 - historical: a synthetic hourly profile (packages/data/dhaka-road-history.json, made by
   scripts/generate-road-history.py) for the season, day type and hour;
 - weather (shown as "Now"): current rainfall from the open-source Open-Meteo API picks the
@@ -27,6 +28,8 @@ from app.services.road_catalog import CATALOG_PATH, MAIN_ROADS
 
 DHAKA = timezone(timedelta(hours=6), name="Asia/Dhaka")
 COMMUNITY_WINDOW_SECONDS = 4 * 3600
+# An expired observation is shown as "stale" for this long, then the road is unknown again.
+COMMUNITY_STALE_SECONDS = 24 * 3600
 HISTORY = json.loads((CATALOG_PATH.parent / "dhaka-road-history.json").read_text("utf-8"))
 HAZARDS = ("traffic", "waterlogging")
 WATER_CATEGORIES = {"road_flooding", "waterlogging_recurring"}
@@ -55,12 +58,14 @@ def _blank_community():
 
 
 def community_status(db, now: int) -> dict[str, dict]:
-    """Reports from the last 4 hours. The latest report per road and hazard decides:
-    a problem report means "reported" (until 4 hours after it); a clear update means "clear"."""
+    """What citizens had observed by `now`. The latest report per road and hazard decides:
+    a problem report means "reported" and a clear update means "clear", both until 4 hours
+    after it. Older observations are "stale": their time is shown, not a condition."""
     rows = db.scalars(
         select(Complaint).where(
             Complaint.road_id.in_(list(MAIN_ROADS)),
-            Complaint.created_at >= now - COMMUNITY_WINDOW_SECONDS,
+            Complaint.created_at >= now - COMMUNITY_STALE_SECONDS,
+            Complaint.created_at <= now,
             Complaint.status.notin_(("false", "resolved")),
             # Blocked reporters and reports under dislike review do not describe the road.
             report_counts_on_map(),
@@ -75,15 +80,14 @@ def community_status(db, now: int) -> dict[str, dict]:
         clear = report.kind == "road_update" and report.condition == "good"
         if report.kind == "road_update" and report.condition not in ("good", "bad"):
             continue
-        if clear:
-            entry["clear_reports"] += 1
-            entry["status"] = "clear"
-            entry["expires_at"] = None
-        else:
-            entry["reports"] += 1
-            entry["status"] = "reported"
-            entry["expires_at"] = report.created_at + COMMUNITY_WINDOW_SECONDS
         entry["last_report_at"] = report.created_at
+        expires_at = report.created_at + COMMUNITY_WINDOW_SECONDS
+        if expires_at <= now:
+            entry["status"] = "stale"
+            continue
+        entry["clear_reports" if clear else "reports"] += 1
+        entry["status"] = "clear" if clear else "reported"
+        entry["expires_at"] = expires_at
     return result
 
 

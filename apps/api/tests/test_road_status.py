@@ -64,7 +64,9 @@ def test_community_status_uses_only_the_last_four_hours(status_env, monkeypatch)
     water, traffic = roads[ROAD]["community"]["waterlogging"], roads[ROAD]["community"]["traffic"]
     assert water["status"] == "reported" and water["reports"] == 1
     assert water["expires_at"] == water["last_report_at"] + 4 * 3600
-    assert traffic["status"] == "none" and traffic["reports"] == 0
+    # Expired: the time of the last observation is kept, its condition is not.
+    assert traffic["status"] == "stale" and traffic["reports"] == 0 and traffic["expires_at"] is None
+    assert time.time() - traffic["last_report_at"] >= 4 * 3600
     assert body["sources"]["community"]["window_hours"] == 4
     assert roads[OTHER]["community"]["waterlogging"]["status"] == "none"
 
@@ -85,7 +87,7 @@ def test_latest_report_decides_and_false_reports_are_ignored(status_env, monkeyp
     _, roads = statuses(client)
     gulshan = roads[OTHER]["community"]["traffic"]
     assert gulshan["status"] == "clear" and gulshan["reports"] == 1 and gulshan["clear_reports"] == 1
-    assert gulshan["expires_at"] is None
+    assert gulshan["expires_at"] == gulshan["last_report_at"] + 4 * 3600
     assert roads[ROAD]["community"]["waterlogging"]["status"] == "none"
     assert roads[ROAD]["community"]["traffic"]["status"] == "reported"
 
