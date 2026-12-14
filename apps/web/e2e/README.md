@@ -9,6 +9,11 @@ Chromium browser through the main civic lifecycle with synthetic accounts:
 4. Five citizens (the reporter and four others) confirm the work; the report becomes
    **Resolved**, and the API reports one confirmed completion with 5 approvals.
 
+A second test, `live-map.spec.ts`, covers the live map: a road update and a clear update
+reach another open map without a reload, the observation expires, complaint counts agree in
+English and Bangla, the 60-minute forecast differs between two Dhaka times, and stopping the
+ML service leaves the other layers working. Set `E2E_MAP_SHOTS=<folder>` to save screenshots.
+
 ## Run it
 
 Prerequisites: Docker Desktop running and the web dependencies installed. From

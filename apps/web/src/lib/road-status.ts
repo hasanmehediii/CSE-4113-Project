@@ -4,7 +4,8 @@ export type StatusHazard = "traffic" | "waterlogging";
 export type RiskLevel = "high" | "moderate" | "low" | "unknown";
 
 export interface CommunityStatus {
-  status: "reported" | "clear" | "none";
+  /** "stale": the last observation is over four hours old; only its time is still shown. */
+  status: "reported" | "clear" | "stale" | "none";
   reports: number; clear_reports: number;
   last_report_at: number | null; expires_at: number | null;
 }
@@ -37,22 +38,26 @@ export const SOURCE_LABELS: Record<StatusSource, string> = {
 };
 
 /** One display value per road, source and hazard. */
-export type StatusValue = "reported" | "clear" | "none" | RiskLevel;
-export function statusValue(row: RoadStatusRow | undefined, source: StatusSource, hazard: StatusHazard): StatusValue {
+export type StatusValue = CommunityStatus["status"] | RiskLevel;
+/** Expire an observation on time even when the next refresh fails. `now` is in seconds. */
+export function communityValue(entry: CommunityStatus, now: number): CommunityStatus["status"] {
+  return entry.expires_at !== null && entry.expires_at <= now ? "stale" : entry.status;
+}
+export function statusValue(row: RoadStatusRow | undefined, source: StatusSource, hazard: StatusHazard, now: number): StatusValue {
   if (!row) return source === "community" ? "none" : "unknown";
-  if (source === "community") return row.community[hazard].status;
+  if (source === "community") return communityValue(row.community[hazard], now);
   if (source === "historical") return row.historical[hazard].level;
   return row.weather?.[hazard].level ?? "unknown";
 }
 
 const COLORS: Record<StatusValue, string> = {
   reported: "#c03938", high: "#c03938", moderate: "#d18a20", clear: "#22735c", low: "#22735c",
-  none: "#667884", unknown: "#667884",
+  stale: "#667884", none: "#667884", unknown: "#667884",
 };
 export const statusColor = (value: StatusValue) => COLORS[value];
 
 export const STATUS_LABELS: Record<StatusValue, string> = {
-  reported: "Reported", clear: "Reported clear", none: "No recent report",
+  reported: "Reported", clear: "Reported clear", stale: "Stale", none: "No recent report",
   high: "High", moderate: "Moderate", low: "Low", unknown: "No data",
 };
 

@@ -4,7 +4,7 @@ import type { Road } from "@/lib/civic";
 import { Feedback } from "../CivicUI";
 import { condition } from "./DhakaWeather";
 import {
-  AVOID_REASON_LABELS, RAIN_BAND_LABELS, SOURCE_LABELS, STATUS_LABELS, STATUS_SOURCES, statusValue,
+  AVOID_REASON_LABELS, RAIN_BAND_LABELS, SOURCE_LABELS, STATUS_LABELS, STATUS_SOURCES, communityValue, statusValue,
   type RoadStatusResponse, type StatusHazard, type StatusSource,
 } from "@/lib/road-status";
 
@@ -15,12 +15,12 @@ interface Props {
   data: RoadStatusResponse | null; loading: boolean; error: string; retry: () => void;
   source: StatusSource; onSource: (source: StatusSource) => void;
   hazard: StatusHazard; onHazard: (hazard: StatusHazard) => void;
-  roads: Road[]; focusId?: string; onSelectRoad: (road: Road) => void;
+  now: number; roads: Road[]; focusId?: string; onSelectRoad: (road: Road) => void;
 }
 
 export default function RoadStatusPanel(props: Props) {
   const { tr, number, language } = useCivicLocale();
-  // Reports expire within 4 hours, so the time of day (Dhaka) is enough.
+  // Observations over a day old are not returned, so the time of day (Dhaka) is enough.
   const clock = (seconds: number) => new Intl.DateTimeFormat(language === "bn" ? "bn-BD" : "en-GB", { timeZone: "Asia/Dhaka", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(seconds * 1000));
   const { data, source, hazard } = props;
   const percent = (value: number | null | undefined) => value === null || value === undefined ? "—" : `${number(Math.round(value * 100))}%`;
@@ -62,7 +62,7 @@ export default function RoadStatusPanel(props: Props) {
       <button type="button" aria-pressed={hazard === "waterlogging"} onClick={() => props.onHazard("waterlogging")}>{tr("Waterlogging")}</button>
     </div>
     <div className="road-status-explainer">
-      {source === "community" && <p>{tr("Citizens' reports from the last 4 hours. A newer “clear” update clears the road; each report expires after 4 hours.")}</p>}
+      {source === "community" && <p>{tr("Citizens' reports from the last 4 hours. A newer “clear” update clears the road; each report expires after 4 hours.")} {tr("After that the road shows as stale with the time it was last observed.")}</p>}
       {source === "historical" && <>
         <span className="road-demo-badge">{tr("SYNTHETIC HISTORY")}</span>
         <p>{tr("How often this road was jammed or waterlogged in a generated two-year Dhaka history, for this hour and kind of day. Not observed data.")}</p>
@@ -79,12 +79,14 @@ export default function RoadStatusPanel(props: Props) {
     <div className="road-status-list">
       {props.roads.map(road => {
         const row = data?.roads.find(item => item.road_id === road.id);
-        const value = statusValue(row, source, hazard);
+        const value = statusValue(row, source, hazard, props.now);
         const community = row?.community[hazard];
+        const observed = community ? communityValue(community, props.now) : "none";
         return <button type="button" className="city-map-road road-status-row" key={road.id} aria-pressed={props.focusId === road.id} onClick={() => props.onSelectRoad(road)}>
           <span><strong>{road.name}</strong><span className={`road-status-badge ${value}`}>{tr(STATUS_LABELS[value])}</span></span>
           <small className="road-status-sources-line">
-            <span>{tr("Reported")}: {community?.status === "reported" ? `${number(community.reports)}${community.expires_at ? ` · ${tr("until")} ${clock(community.expires_at)}` : ""}` : tr(community?.status === "clear" ? "clear" : "none")}</span>
+            <span>{tr("Reported")}: {observed === "reported" ? number(community!.reports) : tr(observed)}{community?.expires_at && observed !== "stale" ? ` · ${tr("until")} ${clock(community.expires_at)}` : ""}</span>
+            {community?.last_report_at != null && observed !== "none" && <span>{tr("Last observed")}: {clock(community.last_report_at)}</span>}
             <span>{tr("Usual")}: {percent(row?.historical[hazard].probability)}</span>
             <span>{tr("Now")}: {row?.weather ? `${percent(row.weather[hazard].probability)} · ${tr(RAIN_BAND_LABELS[row.weather.rain_band] ?? row.weather.rain_band)} (${number(row.weather.rain_mm_3h)} ${tr("mm")})` : "—"}</span>
           </small>

@@ -64,5 +64,9 @@ export const riskColor = (risk?: RoadRisk, hazard: "waterlogging" | "traffic" = 
 export function dhakaDateTime() {
   return new Date(Date.now() + 6 * 3600_000).toISOString().slice(0, 16);
 }
+/** "Mon 13 Jul, 18:30" in Dhaka, whatever the viewer's time zone. */
+export function dhakaMoment(value: string, language: "en" | "bn") {
+  return new Intl.DateTimeFormat(language === "bn" ? "bn-BD" : "en-GB", { timeZone: "Asia/Dhaka", weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(value));
+}
 export const googleMapsKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || "";
 export const mapProvider = process.env.NEXT_PUBLIC_MAP_PROVIDER || (googleMapsKey ? "google" : "osm");
