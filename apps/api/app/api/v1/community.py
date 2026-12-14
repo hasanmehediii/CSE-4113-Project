@@ -21,6 +21,7 @@ from app.schemas.civic import (
     WorkerLocationInput,
 )
 from app.services import civic_service as service
+from app.services.worker_availability_service import record_availability
 from app.services.worker_service import submit_application
 
 router = APIRouter(tags=["Community"], dependencies=[Depends(require_csrf)])
@@ -116,10 +117,12 @@ def apply(data: WorkerApplicationInput, user: Citizen, request: Request, db: Dat
 def location(data: WorkerLocationInput, user: Worker, db: Database):
     service.approved_worker(db, user.id)
     db.refresh(user, with_for_update=True)
+    ts = now()
     row = db.get(WorkerLocation, user.id) or WorkerLocation(user_id=user.id)
     row.latitude, row.longitude, row.available = data.latitude, data.longitude, data.available
-    row.updated_at = now()
+    row.updated_at = ts
     db.add(row)
+    record_availability(db, user.id, data.available, at=ts)
     return {"message": "Location updated", "expires_in_seconds": 900}
 
 
@@ -173,12 +176,15 @@ def assignment_output(assignment, complaint):
 
 @router.patch("/workers/availability")
 def availability(data: AvailabilityInput, user: Worker, db: Database):
+    service.approved_worker(db, user.id)
     db.refresh(user, with_for_update=True)
+    ts = now()
     row = db.get(WorkerLocation, user.id)
-    if data.available and (not row or row.updated_at < now() - 900):
+    if data.available and (not row or row.updated_at < ts - 900):
         raise HTTPException(409, "Share a recent location before becoming available")
     if row:
         row.available = data.available
+    record_availability(db, user.id, data.available, at=ts)
     return {"available": data.available}
 
 

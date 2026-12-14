@@ -123,6 +123,22 @@ class WorkerLocation(Base):
     available: Mapped[bool] = mapped_column(Boolean, default=True)
 
 
+class WorkerAvailability(Base):
+    __tablename__ = "worker_availability"
+    __table_args__ = (
+        CheckConstraint(
+            "(is_available = TRUE AND unavailable_since IS NULL) "
+            "OR (is_available = FALSE AND unavailable_since IS NOT NULL)",
+            name="ck_worker_availability_state",
+        ),
+        Index("ix_worker_availability_state", "is_available", "unavailable_since"),
+    )
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id"), primary_key=True)
+    is_available: Mapped[bool] = mapped_column(Boolean)
+    unavailable_since: Mapped[int | None] = mapped_column(BigInteger)
+    updated_at: Mapped[int] = mapped_column(BigInteger, default=now)
+
+
 class Complaint(Base):
     __tablename__ = "complaints"
     __table_args__ = (

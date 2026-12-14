@@ -36,6 +36,10 @@ class Settings(BaseSettings):
     trusted_proxy_cidrs: list[str] = []
     # Active reports per road where each of the map's three complaint colours starts.
     map_complaint_thresholds: list[int] = [1, 3, 6]
+    # Admin zero-coverage unavailability alert settings (Asia/Dhaka 06:00-20:00).
+    high_demand_window_minutes: int = 120
+    high_demand_min_incidents: int = 3
+    worker_unavailable_min_minutes: int = 60
     smtp_host: str = "localhost"
     smtp_port: int = 1025
     smtp_username: str = ""
@@ -82,6 +86,12 @@ class Settings(BaseSettings):
         thresholds = self.map_complaint_thresholds
         if len(thresholds) != 3 or thresholds[0] != 1 or not thresholds[0] < thresholds[1] < thresholds[2]:
             raise ValueError("MAP_COMPLAINT_THRESHOLDS must be three ascending numbers starting at 1")
+        if (
+            self.high_demand_window_minutes <= 0
+            or self.high_demand_min_incidents <= 0
+            or self.worker_unavailable_min_minutes <= 0
+        ):
+            raise ValueError("Worker availability alert settings must be positive integers")
         for cidr in self.trusted_proxy_cidrs:
             ipaddress.ip_network(cidr)
         return self

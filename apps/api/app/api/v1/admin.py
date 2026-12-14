@@ -26,6 +26,7 @@ from app.schemas.civic import (
     RoadInput,
 )
 from app.services import civic_service as service
+from app.services.worker_availability_service import evaluate_unavailable_alert
 
 router = APIRouter(prefix="/admin", tags=["Administration"], dependencies=[Depends(require_csrf)])
 Admin = Annotated[object, Depends(require_roles("admin"))]
@@ -179,6 +180,11 @@ def moderation(
 @router.post("/moderation/{case_id}/review")
 def case_review(case_id: str, data: CaseReviewInput, admin: Admin, db: Database):
     return service.review_case(db, case_id, admin, data)
+
+
+@router.get("/worker-availability-alert")
+def worker_availability_alert(admin: Admin, db: Database):
+    return evaluate_unavailable_alert(db)
 
 
 @router.get("/analytics")
