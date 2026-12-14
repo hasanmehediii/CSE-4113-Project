@@ -6,7 +6,7 @@
 
 Only complaints linked to an active incident count. Active statuses are `open`, `assigned`, `awaiting_confirmation`, and `disputed`. Resolved, false, and hidden reports and road observations are excluded. A blocked reporter contributes no evidence to the score. An unverified incident under open community-dislike review is excluded until the review is cleared or the incident is verified.
 
-The map and worker queues use this same eligible report set and the incident's canonical `road_id`. `/map/roads` returns `open_reports` for individual eligible reports, including witnesses, and keeps `open_complaints` as the number of distinct active incidents. The worker queue counts each reporter once per incident and once per road in the trailing 30 minutes. It also counts the road's other open incidents. A missing road ID contributes no road signals. The 30-minute window measures a complaint surge. The map's four-hour window describes recent road observations.
+The map and worker queues use this same eligible report set and the incident's canonical `road_id`. `/map/roads` returns `open_reports` for individual eligible reports, including witnesses, and keeps `open_complaints` as the number of distinct active incidents. The worker queue counts each reporter once per incident and once per road in the trailing 30 minutes. The number of other open incidents that add to urgency is capped by how many people on the road reported a different incident and did not report the current one. A missing road ID contributes no road signals. The 30-minute window measures a complaint surge. The map's four-hour window describes recent road observations.
 
 ## Baseline and emergency cutoff
 

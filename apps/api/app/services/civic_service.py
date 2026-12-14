@@ -125,16 +125,22 @@ def active_complaint_reports():
     )
 
 
-def road_complaint_counts(reports, cutoff):
-    return (
+def road_complaint_counts(reports, cutoff=None):
+    query = (
         select(
             reports.c.road_id,
             func.count().label("report_count"),
             func.count(reports.c.incident_id.distinct()).label("incident_count"),
-            func.count(case((reports.c.created_at >= cutoff, reports.c.author_id)).distinct()).label("recent_reporters"),
         )
         .where(reports.c.road_id.is_not(None))
         .group_by(reports.c.road_id)
+    )
+    if cutoff is None:
+        return query
+    recent_author = case((reports.c.created_at >= cutoff, reports.c.author_id))
+    return query.add_columns(
+        func.count(reports.c.author_id.distinct()).label("reporters"),
+        func.count(recent_author.distinct()).label("recent_reporters"),
     )
 
 
@@ -151,19 +157,21 @@ def rank_incidents(db, candidates, limit, offset):
     roads = road_complaint_counts(reports, timestamp - RECENT_MINUTES * 60).subquery()
     rows = db.execute(
         select(Complaint, Category.base_priority, witnesses.c.reporters,
-               roads.c.recent_reporters, roads.c.incident_count)
+               roads.c.recent_reporters, roads.c.incident_count, roads.c.reporters)
         .join(witnesses, witnesses.c.incident_id == Complaint.id)
         .join(Category, Category.code == Complaint.category_code)
         .outerjoin(roads, roads.c.road_id == Complaint.road_id)
     )
-    features = [
-        (row, UrgencyFeatures(
+    features = []
+    for row, severity, reporters, recent, road_incidents, road_reporters in rows:
+        # Splitting reports into separate incidents cannot create independent road evidence.
+        independent_reporters = max(0, (road_reporters or 0) - reporters)
+        other_incidents = min((road_incidents or 1) - 1, independent_reporters)
+        features.append((row, UrgencyFeatures(
             severity=severity, reporters=reporters, recent_road_reporters=recent or 0,
-            other_open_incidents=(road_incidents or 1) - 1, verified=bool(row.verified_at),
+            other_open_incidents=other_incidents, verified=bool(row.verified_at),
             waiting_hours=max(0, (timestamp - row.created_at) // 3600),
-        ))
-        for row, severity, reporters, recent, road_incidents in rows
-    ]
+        )))
     return rank_candidates(features, limit, offset)
 
 
@@ -528,7 +536,19 @@ def list_complaints(
     if latitude is not None and longitude is not None:
         query = nearby(query, db, latitude, longitude, radius_km)
     if ranked:
-        return rank_incidents(db, query, limit, offset)
+        if status is None or status == "unsolved" or status in OPEN:
+            return rank_incidents(db, query, limit, offset)
+        # Explicit historical filters still support the original category ordering.
+        predicted = aliased(Category)
+        priority = case((ComplaintPrediction.confidence >= 0.6, predicted.base_priority),
+                        else_=Category.base_priority)
+        history = (
+            query.join(Category, Category.code == Complaint.category_code)
+            .outerjoin(ComplaintPrediction, ComplaintPrediction.complaint_id == Complaint.id)
+            .outerjoin(predicted, predicted.code == ComplaintPrediction.predicted_category)
+            .order_by(priority.desc(), Complaint.created_at, Complaint.id)
+        )
+        return [(row, None) for row in db.scalars(history.limit(limit).offset(offset))]
     if mine is None and not all_reports:
         query = query.order_by(Complaint.updated_at.desc())
     query = query.order_by(Complaint.created_at.desc(), Complaint.id)

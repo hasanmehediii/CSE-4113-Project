@@ -129,7 +129,8 @@ before(async () => {
       const emergency = {
         ...standard, id: "urgent", title: "Flooding near the bus stop",
         urgency: { band: "emergency", score: 125, source: "rules",
-          reasons: [{ code: "recent_road_reporters", count: 8, minutes: 30 }] },
+          reasons: [{ code: "recent_road_reporters", count: 8, minutes: 30 },
+            { code: "other_open_incidents", count: 2 }] },
       };
       const rows = [emergency, standard];
       return Response.json(path.endsWith("/workers/assignments")
@@ -250,6 +251,7 @@ test("worker queues keep the emergency first and translate its reason and numera
   assert.ok(cards()[0].classList.contains("civic-card-emergency"));
   assert.equal(cards()[0].querySelector(".civic-badge-emergency")?.textContent, "Emergency");
   assert.equal(cards()[0].querySelector("li")?.textContent, "8 people reported problems on this road in the last 30 minutes.");
+  assert.equal(cards()[0].querySelectorAll("li")[1]?.textContent, "Other open incidents counted toward urgency: 2.");
   assert.equal(cards()[1].querySelector(".civic-badge-emergency"), null);
   assert.equal(workerQueueRequests[0].searchParams.get("status"), "active");
   await toggle();
@@ -257,6 +259,7 @@ test("worker queues keep the emergency first and translate its reason and numera
   assert.equal(document.documentElement.dataset.theme, "dark");
   assert.equal(cards()[0].querySelector(".civic-badge-emergency")?.textContent, "জরুরি");
   assert.equal(cards()[0].querySelector("li")?.textContent, "গত ৩০ মিনিটে এই রাস্তায় ৮ জন সমস্যা জানিয়েছেন।");
+  assert.equal(cards()[0].querySelectorAll("li")[1]?.textContent, "জরুরিতা নির্ধারণে আরও ২টি অমীমাংসিত ঘটনা গণনা করা হয়েছে।");
   const rankedTab = [...document.querySelectorAll<HTMLButtonElement>(".civic-tabs button")]
     .find(button => button.textContent === "অগ্রাধিকার অনুযায়ী");
   assert.ok(rankedTab);

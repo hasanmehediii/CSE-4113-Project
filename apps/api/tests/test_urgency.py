@@ -8,6 +8,7 @@ from test_civic import account, headers, payload, sign_in
 
 from app.models.civic import Assignment, Complaint, ModerationCase, now
 from app.models.user import User
+from app.services import urgency
 from app.services.road_catalog import seed_main_roads
 
 ROAD = "dhaka-airport-north"
@@ -56,6 +57,7 @@ def test_distinct_witnesses_rank_one_incident_and_share_map_eligibility(civic_en
         db.add(ModerationCase(complaint_id=under_review.id, subject_user_id=residents[11],
                               kind="disliked_report", status="open",
                               source_key=f"review:{under_review.id}"))
+        report(db, residents[0], road_id=ROAD, incident=under_review)
         report(db, residents[12], road_id=ROAD, incident=burst)
         db.get(User, residents[12]).is_active = False
         burst_id, repeated_id = burst.id, repeated.id
@@ -114,6 +116,61 @@ def test_old_emergency_first_on_both_queues_and_worker_history_preserved(civic_e
         db.get(Complaint, foreign_id).status = "false"
         db.commit()
     assert not client.get(RANKED + "&category=open_manhole").json()
+
+
+def test_separate_incidents_from_one_reporter_do_not_create_a_road_emergency(civic_env, monkeypatch):
+    client, factory = civic_env
+    monkeypatch.setattr("app.services.urgency.urlopen", unavailable)
+    author = account(factory, "urgency-repeat-author")
+    witness = account(factory, "urgency-independent-author")
+    with factory() as db:
+        seed_main_roads(db)
+        jobs = [report(db, author, road_id=ROAD) for _ in range(6)]
+        job_id = jobs[0].id
+        db.commit()
+
+    rows = client.get(RANKED).json()
+    assert len(rows) == 6
+    assert all(row["urgency"]["band"] == "routine" for row in rows)
+    road = next(road for road in client.get("/api/v1/map/roads").json() if road["id"] == ROAD)
+    assert (road["open_complaints"], road["open_reports"]) == (6, 6)
+
+    with factory() as db:
+        report(db, witness, road_id=ROAD)
+        db.commit()
+    job = next(row for row in client.get(RANKED).json() if row["id"] == job_id)
+    assert {"code": "other_open_incidents", "count": 1} in job["urgency"]["reasons"]
+    assert job["urgency"]["band"] == "routine"
+
+
+def test_explicit_resolved_filter_keeps_legacy_category_ordering(civic_env, monkeypatch):
+    client, factory = civic_env
+    monkeypatch.setattr("app.services.urgency.urlopen", unavailable)
+    author = account(factory, "urgency-completed-author")
+    with factory() as db:
+        routine = report(db, author, status="resolved", seconds_ago=30)
+        severe = report(db, author, status="resolved", category_code="open_manhole", seconds_ago=60)
+        expected = [severe.id, routine.id]
+        report(db, author)
+        db.commit()
+
+    rows = client.get("/api/v1/complaints?status=resolved&ranked=true").json()
+    assert [row["id"] for row in rows] == expected
+    assert all("urgency" not in row for row in rows)
+
+
+def test_response_arriving_after_the_ml_deadline_is_discarded(monkeypatch):
+    class SlowReply(io.BytesIO):
+        def read(self, size):
+            monkeypatch.setattr(urgency, "monotonic", lambda: 1.01)
+            return super().read(size)
+
+    monkeypatch.setattr(urgency, "monotonic", lambda: 0.0)
+    monkeypatch.setattr(
+        urgency, "urlopen", lambda *args, **kwargs: SlowReply(b'{"probabilities": [0.95]}')
+    )
+    job = urgency.UrgencyFeatures(85, 1, 0, 0, False, 0)
+    assert urgency.model_probabilities([job]) is None
 
 
 @pytest.mark.parametrize("reply, source", [({"probabilities": [0.95]}, "rules_and_demo_model"),

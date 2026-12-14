@@ -45,7 +45,13 @@ def complaints(
         all_reports=all_reports,
     )
     if ranked:
-        return [dict(service.public_complaint(db, row), urgency=urgency) for row, urgency in rows]
+        result = []
+        for row, urgency in rows:
+            complaint = service.public_complaint(db, row)
+            if urgency is not None:
+                complaint["urgency"] = urgency
+            result.append(complaint)
+        return result
     return [service.public_complaint(db, row) for row in rows]
 
 

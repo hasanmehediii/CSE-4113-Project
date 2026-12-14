@@ -57,7 +57,7 @@ def roads(
     complaint_reports = active_complaint_reports().cte()
     active_counts = {
         row.road_id: row for row in db.execute(
-            road_complaint_counts(complaint_reports, now()).where(complaint_reports.c.road_id.in_(ids))
+            road_complaint_counts(complaint_reports).where(complaint_reports.c.road_id.in_(ids))
         )
     } if ids else {}
     last_reports = dict(db.execute(

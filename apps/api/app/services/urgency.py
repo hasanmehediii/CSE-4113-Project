@@ -78,7 +78,10 @@ def model_probabilities(features):
             request = Request(url, data=json.dumps({"jobs": [asdict(item) for item in batch]}).encode(),
                               headers={"Content-Type": "application/json"}, method="POST")
             with urlopen(request, timeout=remaining) as response:
-                values = json.loads(response.read(32768))["probabilities"]
+                body = response.read(32768)
+            if monotonic() >= deadline:
+                return None
+            values = json.loads(body)["probabilities"]
             if not isinstance(values, list) or len(values) != len(batch) or any(
                 type(value) not in (int, float) or not 0 <= value <= 1 or not isfinite(value)
                 for value in values

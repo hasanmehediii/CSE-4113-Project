@@ -88,7 +88,7 @@ const urgencyReasonLabels: Record<UrgencyReason["code"], string> = {
     severe_category: "Severe complaint category.",
     recent_road_reporters: "{count} people reported problems on this road in the last {minutes} minutes.",
     incident_reporters: "{count} people reported this incident.",
-    other_open_incidents: "Other open incidents on this road: {count}.",
+    other_open_incidents: "Other open incidents counted toward urgency: {count}.",
     verified: "Verified by the community.",
     waiting_hours: "Waiting for {count} hours.",
     reported_category: "Priority based on the reported category.",
