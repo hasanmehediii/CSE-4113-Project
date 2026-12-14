@@ -26,6 +26,7 @@
 <p align="center">
   <a href="#high-level-architecture">Architecture</a> &nbsp;·&nbsp;
   <a href="#problem-context">Problem &amp; Solution</a> &nbsp;·&nbsp;
+  <a href="#screenshots">Screenshots</a> &nbsp;·&nbsp;
   <a href="#features">Features</a> &nbsp;·&nbsp;
   <a href="#survey-analysis-and-statistics">Survey</a> &nbsp;·&nbsp;
   <a href="#how-to-run">How to Run</a> &nbsp;·&nbsp;
@@ -107,6 +108,37 @@ Despite the recurring impact, residents and municipal teams face three structura
 - **Shared incident lifecycle:** Nearby reports about the same active blockage (within **80 metres** and **24 hours**) are grouped under a single shared incident so workers receive one coordinated task while preserving every reporter's evidence.
 - **Role-specific workspaces:** Field workers view assigned locations and submit completion evidence; city administrators (mayor workspace) verify worker identities, assign/reassign tasks, moderate disputed reports, and monitor ward/corridor analytics.
 - **Modular monolith + decoupled ML service:** Core business logic, RBAC, and transactional state live in FastAPI + PostgreSQL (with Redis for rate limits/queues and MongoDB event projections), while a separate ML service provides Bengali category suggestions and synthetic-data road-risk scenario estimates without blocking complaint submission.
+
+---
+
+## Screenshots
+
+These screenshots show DubsiBhai with demo data, including a sample blocked drain on Green Road.
+
+<table>
+  <tr>
+    <td width="50%">
+      <strong>Home page</strong><br>
+      <a href="docs/screenshots/home.jpg"><img src="docs/screenshots/home.jpg" width="400" alt="DubsiBhai home page with links to report an issue and explore the Dhaka map"></a>
+    </td>
+    <td width="50%">
+      <strong>Dhaka city map</strong><br>
+      <a href="docs/screenshots/map.jpg"><img src="docs/screenshots/map.jpg" width="400" alt="Dhaka city map with highlighted roads and a sample community report in the Road watch panel"></a>
+    </td>
+  </tr>
+  <tr>
+    <td>
+      <strong>Citizen report form</strong><br>
+      <a href="docs/screenshots/report.jpg"><img src="docs/screenshots/report.jpg" width="400" alt="Citizen report form with a blocked drain description, voice note controls and a captured GPS location"></a>
+    </td>
+    <td>
+      <strong>Worker dashboard</strong><br>
+      <a href="docs/screenshots/worker.jpg"><img src="docs/screenshots/worker.jpg" width="400" alt="Worker dashboard showing the assigned Green Road blocked drain complaint"></a>
+    </td>
+  </tr>
+</table>
+
+Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright).
 
 ---
 
