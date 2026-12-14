@@ -27,6 +27,8 @@ ROOT = Path(__file__).resolve().parents[1]
 CATALOG = ROOT / "packages/data/dhaka-main-roads.json"
 OUTPUT = ROOT / "packages/data/dhaka-road-history.json"
 HOURLY_OUTPUT = ROOT / "packages/data/dhaka-road-history-hourly.csv"
+# Published copy for readers; the ML service trains on HOURLY_OUTPUT. --check keeps them equal.
+DOCS_OUTPUT = ROOT / "docs/dataset/dhaka-road-history-hourly.csv"
 # Roads with timestamped history. Other roads show "insufficient history" in the forecast.
 HOURLY_ROADS = ["dhaka-airport-north", "dhaka-airport-south",
                 "dhaka-mirpur-north", "dhaka-mirpur-central", "dhaka-mirpur-south"]
@@ -186,7 +188,7 @@ def main(argv=None) -> int:
     args = parser.parse_args(argv)
     hourly: list = []
     files = {OUTPUT: json.dumps(build(hourly), ensure_ascii=False, separators=(",", ":")) + "\n"}
-    files[HOURLY_OUTPUT] = hourly_csv(hourly)
+    files[HOURLY_OUTPUT] = files[DOCS_OUTPUT] = hourly_csv(hourly)
     if args.check:
         outdated = [path for path, text in files.items()
                     if not path.is_file() or path.read_text("utf-8") != text]

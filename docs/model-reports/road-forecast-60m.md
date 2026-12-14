@@ -22,7 +22,7 @@ Recent rain and reports explain most of the waterlogging gain. The traffic gain 
 - Airport Road: `dhaka-airport-north`, `dhaka-airport-south`
 - Mirpur Road: `dhaka-mirpur-north`, `dhaka-mirpur-central`, `dhaka-mirpur-south`
 
-Every other road is reported as `insufficient_history`.
+Every other road is reported as `insufficient_history`. The [dataset page](../dataset/ROAD_HISTORY_README.md) explains the columns and how the data was generated.
 
 ## Method
 
