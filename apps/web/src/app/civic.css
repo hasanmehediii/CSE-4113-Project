@@ -189,6 +189,18 @@ form.civic-toolbar {
 .civic-badge.bad, .civic-badge.false, .civic-badge.disputed { background: #fde8e5; color: #a52827; }
 .civic-badge.good, .civic-badge.resolved, .civic-badge.confirmed { background: #e0f1e8; color: #23654b; }
 .civic-badge.unknown { background: #edf0f3; color: #52616c; }
+.civic-grid .civic-card-emergency,
+.civic-grid .civic-card-emergency:hover {
+  border-inline-start: 4px solid var(--danger);
+}
+.civic-badge-emergency { background: var(--danger-surface); color: var(--danger); }
+.civic-urgency-reasons {
+  margin: 4px 0 12px;
+  padding-inline-start: 20px;
+  list-style: disc;
+  font-size: .875rem;
+  color: var(--muted);
+}
 .civic-excerpt {
   display: -webkit-box;
   -webkit-line-clamp: 3;

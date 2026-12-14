@@ -44,6 +44,8 @@ def complaints(
         ranked=ranked,
         all_reports=all_reports,
     )
+    if ranked:
+        return [dict(service.public_complaint(db, row), urgency=urgency) for row, urgency in rows]
     return [service.public_complaint(db, row) for row in rows]
 
 

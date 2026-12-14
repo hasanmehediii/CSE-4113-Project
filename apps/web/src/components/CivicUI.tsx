@@ -4,7 +4,7 @@ import { useCivicLocale } from "@/hooks/useCivicLocale";
 import Link from "next/link";
 import { useEffect, useId, useRef, useState, type ReactNode, type ComponentPropsWithoutRef } from "react";
 import { useApp } from "./Providers";
-import { type Complaint } from "@/lib/civic";
+import { type Complaint, type UrgencyReason } from "@/lib/civic";
 import { civicValidationMessage } from "@/lib/civic-i18n";
 
 export function CivicForm(props: ComponentPropsWithoutRef<"form">) {
@@ -84,13 +84,30 @@ export function Feedback({ error, loading, empty, emptyMessage, retry }: {
     const { tr } = useCivicLocale();
     return <>{error && <p role="alert" className="alert error">{tr(error)} {retry && <button type="button" onClick={retry}>{tr("Retry")}</button>}</p>}{loading && <p role="status">{tr("Loading\u2026")}</p>}{!loading && !error && empty && <p className="civic-empty">{tr(emptyMessage || "No reports match this view yet.")}</p>}</>;
 }
+const urgencyReasonLabels: Record<UrgencyReason["code"], string> = {
+    severe_category: "Severe complaint category.",
+    recent_road_reporters: "{count} people reported problems on this road in the last {minutes} minutes.",
+    incident_reporters: "{count} people reported this incident.",
+    other_open_incidents: "Other open incidents on this road: {count}.",
+    verified: "Verified by the community.",
+    waiting_hours: "Waiting for {count} hours.",
+    reported_category: "Priority based on the reported category.",
+};
+
 export function ComplaintCard({ row }: {
     row: Complaint;
 }) {
     const { tr, label, date, number } = useCivicLocale();
-    return <article className="civic-card">
-        <div className="civic-card-meta"><span className={`civic-badge ${row.status}`}>{label(row.status)}</span><span>{label(row.category_code)}</span>{row.kind === "road_update" && <span>{tr("Road update \u00B7 ")}{label(row.condition)}</span>}</div>
+    const emergency = row.urgency?.band === "emergency";
+    return <article className={emergency ? "civic-card civic-card-emergency" : "civic-card"}>
+        <div className="civic-card-meta">{emergency && <span className="civic-badge civic-badge-emergency">{tr("Emergency")}</span>}<span className={`civic-badge ${row.status}`}>{label(row.status)}</span><span>{label(row.category_code)}</span>{row.kind === "road_update" && <span>{tr("Road update \u00B7 ")}{label(row.condition)}</span>}</div>
         <h3><Link href={`/complaints/${row.id}`}>{row.title}</Link></h3><p>{row.address}</p>
+        {row.urgency && <ul className="civic-urgency-reasons">{row.urgency.reasons.map(reason => {
+            const text = tr(urgencyReasonLabels[reason.code]);
+            return <li key={reason.code}>{text
+                .replace("{count}", "count" in reason ? number(reason.count) : "")
+                .replace("{minutes}", "minutes" in reason ? number(reason.minutes) : "")}</li>;
+        })}</ul>}
         <p className="civic-excerpt">{row.description}</p>
         {(row.incident_report_count || 1) > 1 && <p>{number(row.incident_report_count!)} {tr("reports from")} {number(row.incident_reporter_count || 1)} {tr("reporters")}</p>}
         <footer><span>{row.author_name} · {date(row.created_at)}</span><span>+{number(row.likes)} / −{number(row.dislikes)}</span></footer>

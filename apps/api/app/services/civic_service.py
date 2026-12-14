@@ -26,6 +26,7 @@ from app.models.civic import (
     now,
 )
 from app.models.user import AuthSession, User
+from app.services.urgency import RECENT_MINUTES, UrgencyFeatures, rank_candidates
 
 OPEN = ("open", "assigned", "awaiting_confirmation", "disputed")
 INCIDENT_RADIUS_KM = 0.08
@@ -106,6 +107,64 @@ def incident_counts_on_map():
         or_(member.id == Complaint.id, member.incident_id == Complaint.id), author.is_active.is_(True)
     ).exists()
     return and_(active_reporter, ~under_dislike_review())
+
+
+def active_complaint_reports():
+    """Reports that count toward an open job, attributed to its canonical road."""
+    root = aliased(Complaint)
+    return (
+        select(
+            root.id.label("incident_id"), root.road_id.label("road_id"),
+            Complaint.author_id, Complaint.created_at,
+        )
+        .join(root, root.id == incident_root())
+        .where(
+            root.kind == "complaint", root.status.in_(OPEN),
+            Complaint.kind == "complaint", Complaint.status.in_(OPEN), report_counts_on_map(),
+        )
+    )
+
+
+def road_complaint_counts(reports, cutoff):
+    return (
+        select(
+            reports.c.road_id,
+            func.count().label("report_count"),
+            func.count(reports.c.incident_id.distinct()).label("incident_count"),
+            func.count(case((reports.c.created_at >= cutoff, reports.c.author_id)).distinct()).label("recent_reporters"),
+        )
+        .where(reports.c.road_id.is_not(None))
+        .group_by(reports.c.road_id)
+    )
+
+
+def rank_incidents(db, candidates, limit, offset):
+    timestamp = now()
+    ids = candidates.with_only_columns(Complaint.id).order_by(None).cte("queue_candidates")
+    reports = active_complaint_reports().cte("active_complaint_reports")
+    witnesses = (
+        select(reports.c.incident_id, func.count(reports.c.author_id.distinct()).label("reporters"))
+        .where(reports.c.incident_id.in_(select(ids.c.id)))
+        .group_by(reports.c.incident_id)
+        .subquery()
+    )
+    roads = road_complaint_counts(reports, timestamp - RECENT_MINUTES * 60).subquery()
+    rows = db.execute(
+        select(Complaint, Category.base_priority, witnesses.c.reporters,
+               roads.c.recent_reporters, roads.c.incident_count)
+        .join(witnesses, witnesses.c.incident_id == Complaint.id)
+        .join(Category, Category.code == Complaint.category_code)
+        .outerjoin(roads, roads.c.road_id == Complaint.road_id)
+    )
+    features = [
+        (row, UrgencyFeatures(
+            severity=severity, reporters=reporters, recent_road_reporters=recent or 0,
+            other_open_incidents=(road_incidents or 1) - 1, verified=bool(row.verified_at),
+            waiting_hours=max(0, (timestamp - row.created_at) // 3600),
+        ))
+        for row, severity, reporters, recent, road_incidents in rows
+    ]
+    return rank_candidates(features, limit, offset)
 
 
 def set_incident_status(db, row, status):
@@ -469,21 +528,10 @@ def list_complaints(
     if latitude is not None and longitude is not None:
         query = nearby(query, db, latitude, longitude, radius_km)
     if ranked:
-        predicted = aliased(Category)
-        priority = case(
-            (ComplaintPrediction.confidence >= 0.6, predicted.base_priority),
-            else_=Category.base_priority,
-        )
-        query = (
-            query.join(Category, Category.code == Complaint.category_code)
-            .outerjoin(ComplaintPrediction, ComplaintPrediction.complaint_id == Complaint.id)
-            .outerjoin(predicted, predicted.code == ComplaintPrediction.predicted_category)
-            .order_by(priority.desc(), Complaint.created_at)
-        )
-    else:
-        if mine is None and not all_reports:
-            query = query.order_by(Complaint.updated_at.desc())
-        query = query.order_by(Complaint.created_at.desc(), Complaint.id)
+        return rank_incidents(db, query, limit, offset)
+    if mine is None and not all_reports:
+        query = query.order_by(Complaint.updated_at.desc())
+    query = query.order_by(Complaint.created_at.desc(), Complaint.id)
     return db.scalars(query.limit(limit).offset(offset)).all()
 
 

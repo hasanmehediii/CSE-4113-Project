@@ -21,7 +21,8 @@ function Workspace() {
   const categories = useResource<Category[]>("/categories");
   const paging = { limit: "30", offset: String(page * 30), ...(category && { category }) };
   const assigned = useResource<{ id: string; status: string; complaint: Complaint }[]>(
-    "/workers/assignments?" + new URLSearchParams({ ...paging, status: "active" }), 20000
+    view === "mine" ? "/workers/assignments?" + new URLSearchParams({ ...paging, status: "active" }) : null,
+    20000,
   );
   const params = new URLSearchParams({ ...paging,
     ...(view === "unsolved" || view === "nearby" || view === "ranked" ? { status: "unsolved" } : view === "done" ? { status: "resolved" } : {}),
@@ -78,7 +79,6 @@ function Workspace() {
         <option value="">{tr("Every category")}</option>{categories.data?.map(c => <option key={c.code} value={c.code}>{label(c.code, c.label)}</option>)}
       </select>
     </div>
-    {view === "ranked" && <p>{tr("Ranking uses ML category suggestions at confidence 60% or above, then category urgency. Pending or low-confidence results use the reported category.")}</p>}
     {awaitingLocation && pendingAction !== "scan" && <p>{tr("Share your location to scan complaints within 7 km.")}</p>}
     <Feedback loading={resource.loading} error={resource.error || categories.error} empty={!awaitingLocation && !rows?.length} emptyMessage={view === "nearby" ? "No matching open complaints within 7 km." : undefined} retry={() => { void resource.reload(); void categories.reload(); }} />
     <div className="civic-grid">{rows?.map(row => <ComplaintCard key={row.id} row={row} />)}</div>

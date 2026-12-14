@@ -13,6 +13,7 @@ let Navbar: typeof import("../src/components/Navbar").default;
 let CityMap: typeof import("../src/components/CityMap").default;
 let DhakaWeather: typeof import("../src/components/map/DhakaWeather").default;
 let AdminDashboard: typeof import("../src/components/AdminDashboard").default;
+let WorkerDashboard: typeof import("../src/components/WorkerDashboard").default;
 let LandingHero: typeof import("../src/components/LandingHero").default;
 let AuthForm: typeof import("../src/components/AuthForm").default;
 let RecoveryPage: typeof import("../src/app/recover/page").default;
@@ -24,6 +25,7 @@ let lineFixtures = false;
 let authMutation: { path: string; body: Record<string, unknown> } | null = null;
 let workspace: typeof import("../src/components/ComplaintWorkspace");
 let userRole = "citizen";
+let workerQueueRequests: URL[] = [];
 let adminMutation: { path: string; method: string; body: Record<string, unknown> } | null = null;
 let adminError = "";
 let emptyAdmin = false;
@@ -117,6 +119,22 @@ before(async () => {
       submittedReport = JSON.parse(String(options.body));
       return new Response(JSON.stringify({ id: "created-report" }), { status: 201 });
     }
+    if (userRole === "worker" && (path.endsWith("/workers/assignments") || url.searchParams.has("ranked"))) {
+      workerQueueRequests.push(url);
+      const standard = {
+        id: "routine", title: "Routine drain inspection", description: "The drain is slow.",
+        address: "Airport Road", author_name: "Resident Alpha", status: "assigned", kind: "complaint",
+        category_code: "blocked_drain", created_at: 1792058400, likes: 0, dislikes: 0,
+      };
+      const emergency = {
+        ...standard, id: "urgent", title: "Flooding near the bus stop",
+        urgency: { band: "emergency", score: 125, source: "rules",
+          reasons: [{ code: "recent_road_reporters", count: 8, minutes: 30 }] },
+      };
+      const rows = [emergency, standard];
+      return Response.json(path.endsWith("/workers/assignments")
+        ? rows.map(complaint => ({ id: complaint.id, status: "active", complaint })) : rows);
+    }
     const body = path.endsWith("/auth/me") ? { id: "resident", name: "Resident Alpha", role: userRole, email_verified: true }
       : path.endsWith("/auth/csrf") ? { csrf_token: "test-csrf" }
       : path.endsWith("/auth/sessions") ? [{ id: "session-1", current: true, created_at: 1792058400, last_seen_at: 1792058400, expires_at: 1792058400 }]
@@ -159,6 +177,7 @@ before(async () => {
   ({ default: CityMap } = await import("../src/components/CityMap"));
   ({ default: DhakaWeather } = await import("../src/components/map/DhakaWeather"));
   ({ default: AdminDashboard } = await import("../src/components/AdminDashboard"));
+  ({ default: WorkerDashboard } = await import("../src/components/WorkerDashboard"));
   ({ default: LandingHero } = await import("../src/components/LandingHero"));
   ({ default: AuthForm } = await import("../src/components/AuthForm"));
   ({ default: RecoveryPage } = await import("../src/app/recover/page"));
@@ -180,6 +199,7 @@ afterEach(async () => {
   predictionScript = [];
   destination = "";
   userRole = "citizen";
+  workerQueueRequests = [];
   adminMutation = null;
   adminError = "";
   emptyAdmin = false;
@@ -221,6 +241,30 @@ async function toggle() {
 }
 function content() { return document.getElementById("main")!.textContent!; }
 function capturedAuthRequest() { return authMutation; }
+
+test("worker queues keep the emergency first and translate its reason and numerals", async () => {
+  userRole = "worker";
+  await mount(WorkerDashboard);
+  const cards = () => document.querySelectorAll(".civic-grid .civic-card");
+  assert.equal(cards().length, 2);
+  assert.ok(cards()[0].classList.contains("civic-card-emergency"));
+  assert.equal(cards()[0].querySelector(".civic-badge-emergency")?.textContent, "Emergency");
+  assert.equal(cards()[0].querySelector("li")?.textContent, "8 people reported problems on this road in the last 30 minutes.");
+  assert.equal(cards()[1].querySelector(".civic-badge-emergency"), null);
+  assert.equal(workerQueueRequests[0].searchParams.get("status"), "active");
+  await toggle();
+  await act(async () => { changePreference("theme", "dark"); });
+  assert.equal(document.documentElement.dataset.theme, "dark");
+  assert.equal(cards()[0].querySelector(".civic-badge-emergency")?.textContent, "জরুরি");
+  assert.equal(cards()[0].querySelector("li")?.textContent, "গত ৩০ মিনিটে এই রাস্তায় ৮ জন সমস্যা জানিয়েছেন।");
+  const rankedTab = [...document.querySelectorAll<HTMLButtonElement>(".civic-tabs button")]
+    .find(button => button.textContent === "অগ্রাধিকার অনুযায়ী");
+  assert.ok(rankedTab);
+  await act(async () => { rankedTab.click(); });
+  await act(async () => {});
+  assert.ok(workerQueueRequests.some(url => url.searchParams.get("ranked") === "true"));
+  assert.ok(cards()[0].classList.contains("civic-card-emergency"));
+});
 
 test("map controls switch EN -> Bangla -> EN through the navbar", async () => {
   await mount(CityMap);

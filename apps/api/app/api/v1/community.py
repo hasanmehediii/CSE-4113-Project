@@ -134,6 +134,23 @@ def assignments(
     query = select(Assignment).where(Assignment.worker_id == user.id)
     if status:
         query = query.where(Assignment.status == status)
+    if status == "active":
+        candidates = select(Complaint).where(Complaint.id.in_(
+            query.with_only_columns(Assignment.complaint_id)
+        ))
+        if category:
+            candidates = candidates.where(Complaint.category_code == category)
+        ranked = service.rank_incidents(db, candidates, limit, offset)
+        assignments_by_incident = {
+            row.complaint_id: row for row in db.scalars(query.where(
+                Assignment.complaint_id.in_([complaint.id for complaint, _ in ranked])
+            ))
+        }
+        return [
+            assignment_output(assignments_by_incident[complaint.id],
+                              dict(service.public_complaint(db, complaint), urgency=urgency))
+            for complaint, urgency in ranked if complaint.id in assignments_by_incident
+        ]
     if category:
         query = query.join(Complaint, Complaint.id == Assignment.complaint_id).where(
             Complaint.category_code == category
@@ -142,14 +159,16 @@ def assignments(
         query.order_by(Assignment.created_at.desc(), Assignment.id).offset(offset).limit(limit)
     ).all()
     return [
-        {
-            "id": r.id,
-            "status": r.status,
-            "source": r.source,
-            "complaint": service.public_complaint(db, service.get_complaint(db, r.complaint_id)),
-        }
+        assignment_output(r, service.public_complaint(db, service.get_complaint(db, r.complaint_id)))
         for r in rows
     ]
+
+
+def assignment_output(assignment, complaint):
+    return {
+        "id": assignment.id, "status": assignment.status, "source": assignment.source,
+        "complaint": complaint,
+    }
 
 
 @router.patch("/workers/availability")

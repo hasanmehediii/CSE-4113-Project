@@ -10,7 +10,13 @@ from sqlalchemy import func, select
 from app.core.config import get_settings
 from app.core.dependencies import Database
 from app.models.civic import Area, Category, Complaint, Road, now
-from app.services.civic_service import OPEN, incident_counts_on_map, report_counts_on_map
+from app.services.civic_service import (
+    OPEN,
+    active_complaint_reports,
+    incident_counts_on_map,
+    report_counts_on_map,
+    road_complaint_counts,
+)
 from app.services.road_catalog import MAIN_ROADS
 from app.services.road_status import road_status
 
@@ -48,6 +54,12 @@ def roads(
         query = query.where(Road.area_id == area_id)
     catalog = db.scalars(query.order_by(Road.name).offset(offset).limit(limit)).all()
     ids = [r.id for r in catalog]
+    complaint_reports = active_complaint_reports().cte()
+    active_counts = {
+        row.road_id: row for row in db.execute(
+            road_complaint_counts(complaint_reports, now()).where(complaint_reports.c.road_id.in_(ids))
+        )
+    } if ids else {}
     last_reports = dict(db.execute(
         select(Complaint.road_id, func.max(Complaint.created_at))
         .where(Complaint.road_id.in_(ids), Complaint.status != "false", report_counts_on_map())
@@ -72,7 +84,7 @@ def roads(
         geometry = MAIN_ROADS.get(road.id, {})
         latitude, longitude = geometry.get("center", [road.latitude, road.longitude])
         rows = grouped.get(road.id, [])
-        active = [r for r in rows if r.kind == "complaint" and r.status in OPEN]
+        active = active_counts.get(road.id)
         recent_updates = [
             r for r in rows if r.kind == "road_update" and r.created_at >= now() - 86400
         ]
@@ -100,7 +112,8 @@ def roads(
                 "latitude": latitude,
                 "longitude": longitude,
                 "condition": condition,
-                "open_complaints": len(active),
+                "open_complaints": active.incident_count if active else 0,
+                "open_reports": active.report_count if active else 0,
                 "last_report_at": last_reports.get(road.id),
                 "historical_reports_90d": historical,
                 "sensitivity": "high" if historical >= 3 else "insufficient_data",
