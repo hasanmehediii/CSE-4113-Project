@@ -133,6 +133,7 @@ export const civicTranslations: Record<string, string> = {
   "Available for assignment for 15 minutes. Refresh your location to stay available.": "পরবর্তী ১৫ মিনিট কাজ নিতে পারবেন। প্রস্তুতি চালু রাখতে অবস্থান আবার জানান।",
   "You are unavailable for automatic assignments.": "স্বয়ংক্রিয়ভাবে এখন আপনাকে নতুন কাজ দেওয়া হবে না।",
   "Emergency": "জরুরি",
+  "Under review": "পর্যালোচনাধীন",
   "Severe complaint category.": "অভিযোগটি গুরুতর শ্রেণির।",
   "{count} people reported problems on this road in the last {minutes} minutes.": "গত {minutes} মিনিটে এই রাস্তায় {count} জন সমস্যা জানিয়েছেন।",
   "{count} people reported this incident.": "এই ঘটনার বিষয়ে {count} জন প্রতিবেদন দিয়েছেন।",

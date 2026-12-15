@@ -9,6 +9,8 @@ def test_demo_model_beats_category_ordering_on_held_out_queues():
     assert len(queues) == 3
     assert sum(row["model_hits"] for row in queues.values()) == 6
     assert sum(row["category_hits"] for row in queues.values()) == 3
+    assert sum(row["rules_hits"] for row in queues.values()) == 6
+    assert sum(row["rules_plus_ml_hits"] for row in queues.values()) == 6
 
 
 def test_urgency_inference_and_unavailability():

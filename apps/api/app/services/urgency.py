@@ -7,8 +7,6 @@ from math import isfinite
 from time import monotonic
 from urllib.request import Request, urlopen
 
-from app.core.config import get_settings
-
 RECENT_MINUTES = 30
 EMERGENCY_SCORE = 100
 SEVERE_CATEGORY = 90
@@ -66,6 +64,8 @@ def score_urgency(features, probability=None):
 
 
 def model_probabilities(features):
+    from app.core.config import get_settings
+
     url = get_settings().ml_service_url.rstrip("/") + "/urgency/predict"
     deadline = monotonic() + MODEL_TIMEOUT_SECONDS
     predictions = []
@@ -94,11 +94,14 @@ def model_probabilities(features):
 
 
 def rank_candidates(candidates, limit, offset):
-    features = [features for _, features in candidates]
-    probabilities = model_probabilities(features)
+    scored = [(row, features) for row, features in candidates if features is not None]
+    probabilities = model_probabilities([features for _, features in scored]) if scored else None
     ranked = [
         (row, score_urgency(features, probabilities[index] if probabilities is not None else None))
-        for index, (row, features) in enumerate(candidates)
+        for index, (row, features) in enumerate(scored)
     ]
     ranked.sort(key=lambda item: (-item[1]["score"], item[0].created_at, item[0].id))
+    unscored = sorted((row for row, features in candidates if features is None),
+                      key=lambda row: (row.created_at, row.id))
+    ranked.extend((row, None) for row in unscored)
     return ranked[offset:offset + limit]

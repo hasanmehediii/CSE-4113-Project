@@ -157,7 +157,7 @@ before(async () => {
           reasons: [{ code: "recent_road_reporters", count: 8, minutes: 30 },
             { code: "other_open_incidents", count: 2 }] },
       };
-      const rows = [emergency, standard];
+      const rows = [emergency, { ...standard, under_review: true }];
       return Response.json(path.endsWith("/workers/assignments")
         ? rows.map(complaint => ({ id: complaint.id, status: "active", complaint })) : rows);
     }
@@ -282,11 +282,13 @@ test("worker queues keep the emergency first and translate its reason and numera
   assert.equal(cards()[0].querySelector("li")?.textContent, "8 people reported problems on this road in the last 30 minutes.");
   assert.equal(cards()[0].querySelectorAll("li")[1]?.textContent, "Other open incidents counted toward urgency: 2.");
   assert.equal(cards()[1].querySelector(".civic-badge-emergency"), null);
+  assert.match(cards()[1].textContent ?? "", /Under review/);
   assert.equal(workerQueueRequests[0].searchParams.get("status"), "active");
   await toggle();
   await act(async () => { changePreference("theme", "dark"); });
   assert.equal(document.documentElement.dataset.theme, "dark");
   assert.equal(cards()[0].querySelector(".civic-badge-emergency")?.textContent, "জরুরি");
+  assert.match(cards()[1].textContent ?? "", /পর্যালোচনাধীন/);
   assert.equal(cards()[0].querySelector("li")?.textContent, "গত ৩০ মিনিটে এই রাস্তায় ৮ জন সমস্যা জানিয়েছেন।");
   assert.equal(cards()[0].querySelectorAll("li")[1]?.textContent, "জরুরিতা নির্ধারণে আরও ২টি অমীমাংসিত ঘটনা গণনা করা হয়েছে।");
   const rankedTab = [...document.querySelectorAll<HTMLButtonElement>(".civic-tabs button")]

@@ -143,6 +143,53 @@ def test_separate_incidents_from_one_reporter_do_not_create_a_road_emergency(civ
     assert job["urgency"]["band"] == "routine"
 
 
+def test_active_assignment_remains_visible_after_five_dislikes(civic_env, monkeypatch):
+    client, factory = civic_env
+    jobs = []
+
+    def predict(request, timeout):
+        batch = json.loads(request.data)["jobs"]
+        jobs.extend(batch)
+        return io.BytesIO(json.dumps({"probabilities": [0.0] * len(batch)}).encode())
+
+    monkeypatch.setattr(urgency, "urlopen", predict)
+    author = account(factory, "moderation-author")
+    worker = account(factory, "moderation-worker", "worker")
+    other = account(factory, "moderation-independent-author")
+    with factory() as db:
+        seed_main_roads(db)
+        reviewed = report(db, author, worker=worker, status="assigned", road_id=ROAD,
+                          category_code="open_manhole").id
+        routine = report(db, other, worker=worker, status="assigned", road_id=ROAD).id
+        db.commit()
+
+    sign_in(client, factory, worker)
+    before = client.get(ASSIGNED).json()
+    assert before[0]["complaint"]["id"] == reviewed
+    assert before[0]["complaint"]["urgency"]["band"] == "emergency"
+    for index in range(5):
+        sign_in(client, factory, account(factory, f"moderation-voter-{index}"))
+        vote = client.put(f"/api/v1/complaints/{reviewed}/vote", headers=headers(client), json={"value": -1})
+        assert vote.status_code == 200, vote.text
+
+    sign_in(client, factory, worker)
+    jobs.clear()
+    after = client.get(ASSIGNED + "&limit=1").json()
+    assert after[0]["complaint"]["id"] == routine
+    assignment = client.get(ASSIGNED + "&limit=1&offset=1").json()[0]
+    assert assignment["id"] == before[0]["id"] and assignment["status"] == "active"
+    assert assignment["complaint"]["under_review"] is True
+    assert "urgency" not in assignment["complaint"]
+    assert len(jobs) == 2
+    assert all(job["severity"] == 85 and job["recent_road_reporters"] == 1
+               and job["other_open_incidents"] == 0 for job in jobs)
+    assert [row["id"] for row in client.get(RANKED).json()] == [routine]
+    response = client.post(f"/api/v1/complaints/{reviewed}/resolutions", headers=headers(client),
+                           json={"comment": "Replaced the damaged manhole cover."})
+    assert response.status_code == 201, response.text
+    assert [row["complaint"]["id"] for row in client.get(ASSIGNED).json()] == [routine]
+
+
 def test_explicit_resolved_filter_keeps_legacy_category_ordering(civic_env, monkeypatch):
     client, factory = civic_env
     monkeypatch.setattr("app.services.urgency.urlopen", unavailable)
