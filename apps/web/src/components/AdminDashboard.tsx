@@ -52,6 +52,31 @@ interface Analytics {
     workers: number;
     unmapped_reports: number;
 }
+interface UnavailableWorkerRow {
+    user_id: string;
+    name: string;
+    unavailable_since: number;
+    counted_from: number;
+    counted_minutes: number;
+}
+interface WorkerAvailabilityAlert {
+    alert_active: boolean;
+    reason: string;
+    evaluated_at: number;
+    timezone: string;
+    window_start_hour: number;
+    window_end_hour: number;
+    within_operating_hours: boolean;
+    backlog_count: number;
+    demand_threshold: number;
+    demand_window_minutes: number;
+    min_unavailable_minutes: number;
+    high_demand: boolean;
+    approved_worker_count: number;
+    explicitly_unavailable_count: number;
+    all_workers_unavailable: boolean;
+    workers: UnavailableWorkerRow[];
+}
 export default function AdminDashboard() { return <Gate roles={["admin"]}><Workspace /></Gate>; }
 function Workspace() {
     const { tr, label } = useCivicLocale();
@@ -66,11 +91,45 @@ function Bars({ values, title }: {
     const max = Math.max(1, ...Object.values(values));
     return <section className="civic-card"><h2>{title}</h2>{Object.entries(values).map(([name, count]) => <div key={name} className="civic-chart-row"><span>{label(name)}</span><meter min={0} max={max} value={count} aria-label={`${label(name)}: ${number(count)}`}/><strong>{number(count)}</strong></div>)}{!Object.keys(values).length && <p>{tr("No reports yet.")}</p>}</section>;
 }
+function formatDuration(minutes: number, number: (n: number) => string, tr: (s: string) => string) {
+    const hours = Math.floor(minutes / 60);
+    const rem = minutes % 60;
+    if (!hours) return `${number(rem)} ${tr("min")}`;
+    if (!rem) return `${number(hours)} ${tr("h")}`;
+    return `${number(hours)} ${tr("h")} ${number(rem)} ${tr("min")}`;
+}
+const ALERT_EMPTY_REASONS: Record<string, string> = {
+    outside_hours: "Outside Dhaka monitoring hours (06:00–20:00).",
+    no_approved_workers: "No active approved workers are registered yet.",
+    coverage_available: "At least one approved worker is not marked unavailable.",
+    below_demand_threshold: "Unassigned backlog is below the high-demand threshold.",
+    below_duration_threshold: "All approved workers are unavailable, but none has reached one continuous hour today yet.",
+};
+function CoverageAlert() {
+    const { tr, date, number } = useCivicLocale();
+    const alert = useResource<WorkerAvailabilityAlert>("/admin/worker-availability-alert", 20000);
+    const data = alert.data;
+    return <section className="civic-card" aria-label={tr("Worker coverage watch")}>
+        <h2>{tr("Worker coverage watch")}</h2>
+        <Feedback loading={alert.loading && !data} error={alert.error} retry={() => void alert.reload()}/>
+        {data && (data.alert_active ? <div role="status">
+            <p className="alert error"><strong>{tr("Zero worker coverage during high demand")}</strong> — {number(data.backlog_count)} {tr("unassigned incidents in the last")} {number(data.demand_window_minutes)} {tr("minutes · all")} {number(data.approved_worker_count)} {tr("approved workers marked unavailable (06:00–20:00 Dhaka).")}</p>
+            {data.workers.map(w => <div className="civic-ledger-row" key={w.user_id}>
+                <div><strong>{w.name}</strong><br /><small>{tr("Unavailable since")}: {date(w.unavailable_since)}</small></div>
+                <strong>{formatDuration(w.counted_minutes, number, tr)}</strong>
+            </div>)}
+            <p><small>{tr("Informational only. No automatic penalties or assignment changes are applied.")}</small></p>
+        </div> : <div role="status">
+            <p><strong>{tr("No coverage alert right now")}</strong> — {tr(ALERT_EMPTY_REASONS[data.reason] || "At least one approved worker is not marked unavailable.")}</p>
+            <p><small>{tr("Backlog:")} {number(data.backlog_count)} / {number(data.demand_threshold)} · {tr("Approved workers")}: {number(data.approved_worker_count)}</small></p>
+        </div>)}
+    </section>;
+}
 function Overview() {
     const { tr, number } = useCivicLocale();
     const stats = useResource<Analytics>("/admin/analytics", 20000);
     const data = stats.data;
-    return <><Feedback loading={stats.loading} error={stats.error} retry={() => void stats.reload()}/>{data && <><div className="civic-stats"><div><strong>{number(data.total_reports ?? Object.values(data.by_status).reduce((a, b) => a + b, 0))}</strong><span>{tr("Total reports")}</span></div><div><strong>{number(data.by_status.resolved || 0)}</strong><span>{tr("Confirmed resolutions")}</span></div><div><strong>{number(data.users)}</strong><span>{tr("Accounts")}</span></div><div><strong>{number(data.workers)}</strong><span>{tr("Approved workers")}</span></div></div><p>{tr("Charts count each incident and road update once. Total reports include every submission.")}</p><div className="civic-detail-grid"><Bars title={tr("Reports by status")} values={data.by_status}/><Bars title={tr("Reports by category")} values={data.by_category}/></div><div className="civic-detail-grid"><section className="civic-card"><h2>{tr("Where help is needed")}</h2>{data.by_area.map(a => <div className="civic-ledger-row" key={a.area}><strong>{a.area}</strong><span>{number(a.total)}{tr(" reports \u00B7 ")}{number(a.resolved)}{tr(" resolved")}</span></div>)}<p>{number(data.unmapped_reports)}{tr(" reports are not yet linked to a catalogued road.")}</p></section><section className="civic-card"><h2>{tr("Community point leaders")}</h2>{data.leaders.map((p, i) => <div className="civic-ledger-row" key={p.id}><span>{number(i + 1)}. {p.name}</span><strong>{number(p.points)}{tr(" pts")}</strong></div>)}{!data.leaders.length && <p>{tr("Contributions will appear here.")}</p>}</section></div></>}</>;
+    return <><CoverageAlert /><Feedback loading={stats.loading} error={stats.error} retry={() => void stats.reload()}/>{data && <><div className="civic-stats"><div><strong>{number(data.total_reports ?? Object.values(data.by_status).reduce((a, b) => a + b, 0))}</strong><span>{tr("Total reports")}</span></div><div><strong>{number(data.by_status.resolved || 0)}</strong><span>{tr("Confirmed resolutions")}</span></div><div><strong>{number(data.users)}</strong><span>{tr("Accounts")}</span></div><div><strong>{number(data.workers)}</strong><span>{tr("Approved workers")}</span></div></div><p>{tr("Charts count each incident and road update once. Total reports include every submission.")}</p><div className="civic-detail-grid"><Bars title={tr("Reports by status")} values={data.by_status}/><Bars title={tr("Reports by category")} values={data.by_category}/></div><div className="civic-detail-grid"><section className="civic-card"><h2>{tr("Where help is needed")}</h2>{data.by_area.map(a => <div className="civic-ledger-row" key={a.area}><strong>{a.area}</strong><span>{number(a.total)}{tr(" reports \u00B7 ")}{number(a.resolved)}{tr(" resolved")}</span></div>)}<p>{number(data.unmapped_reports)}{tr(" reports are not yet linked to a catalogued road.")}</p></section><section className="civic-card"><h2>{tr("Community point leaders")}</h2>{data.leaders.map((p, i) => <div className="civic-ledger-row" key={p.id}><span>{number(i + 1)}. {p.name}</span><strong>{number(p.points)}{tr(" pts")}</strong></div>)}{!data.leaders.length && <p>{tr("Contributions will appear here.")}</p>}</section></div></>}</>;
 }
 function Reports() {
     const { tr } = useCivicLocale();

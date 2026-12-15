@@ -4,8 +4,8 @@ The executable PostgreSQL schema is [`schema.sql`](schema.sql), a **file** under
 `db/`. It targets PostgreSQL 17. The existing auth tables remain compatible; the
 new domain tables are maintained by Alembic, including incident-report grouping
 in revision `20261031_05`, current-completion ownership in `20261031_06`, report
-verification in `20261122_07`, voice notes in `20261213_08`, and assignment/completion
-notifications in `20261213_09`.
+verification in `20261122_07`, voice notes in `20261213_08`, assignment/completion
+notifications in `20261213_09`, and explicit worker availability transitions in `20261214_10`.
 
 ## Install and migrate
 

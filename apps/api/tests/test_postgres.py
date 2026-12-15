@@ -30,6 +30,7 @@ from app.models.civic import (
     OutboxEvent,
     PointEntry,
     WorkerApplication,
+    WorkerAvailability,
 )
 from app.models.user import User
 from app.schemas.civic import ComplaintInput, EvidenceInput, ResolutionInput
@@ -104,7 +105,7 @@ def test_migration_snapshot_indexes_and_spatial_search(databases):
         assert migrated == fresh
         assert (
             snapshot.execute("SELECT version_num FROM alembic_version").fetchone()[0]
-            == "20261213_09"
+            == "20261214_10"
         )
         indexes = {
             r[0]
@@ -117,6 +118,7 @@ def test_migration_snapshot_indexes_and_spatial_search(databases):
             "ix_prediction_retry",
             "ix_notifications_user_time",
             "ix_notifications_user_unread",
+            "ix_worker_availability_state",
         } <= indexes
         author = User(
             name="Geo integration", email="geo-integration@example.com", email_verified=True
@@ -514,3 +516,33 @@ def test_notifications_deduplication_persistence_and_rollback(databases):
             select(Notification).where(Notification.user_id == c1_id, Notification.complaint_id == root_id)
         )
         assert persisted.read_at == 1765600000
+
+
+def test_worker_availability_persists_without_location_and_survives_restarts(databases):
+    from app.services.worker_availability_service import record_availability
+
+    factory, _ = databases
+    with factory() as db:
+        worker = User(name="PG Avail Worker", email="pg-avail@example.com", role="worker", email_verified=True)
+        db.add(worker)
+        db.flush()
+        db.add(WorkerApplication(user_id=worker.id, status="approved", nid_digest=uuid.uuid4().hex))
+        record_availability(db, worker.id, False, at=1797214500)
+        # Repeated opt-out preserves original unavailable_since.
+        record_availability(db, worker.id, False, at=1797215400)
+        db.commit()
+        wid = worker.id
+
+    with factory() as db:
+        row = db.get(WorkerAvailability, wid)
+        assert row is not None
+        assert row.is_available is False
+        assert row.unavailable_since == 1797214500
+        # Returning to available clears unavailable_since.
+        record_availability(db, wid, True, at=1797219000)
+        db.commit()
+
+    with factory() as db:
+        row = db.get(WorkerAvailability, wid)
+        assert row.is_available is True
+        assert row.unavailable_since is None

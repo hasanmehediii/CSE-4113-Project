@@ -139,6 +139,18 @@ CREATE TABLE worker_applications (
 
 CREATE INDEX ix_worker_review_queue ON worker_applications (status, submitted_at);
 
+CREATE TABLE worker_availability (
+	user_id VARCHAR(36) NOT NULL,
+	is_available BOOLEAN NOT NULL,
+	unavailable_since BIGINT,
+	updated_at BIGINT NOT NULL,
+	PRIMARY KEY (user_id),
+	CONSTRAINT ck_worker_availability_state CHECK ((is_available = TRUE AND unavailable_since IS NULL) OR (is_available = FALSE AND unavailable_since IS NOT NULL)),
+	FOREIGN KEY(user_id) REFERENCES users (id)
+);
+
+CREATE INDEX ix_worker_availability_state ON worker_availability (is_available, unavailable_since);
+
 CREATE TABLE worker_locations (
 	user_id VARCHAR(36) NOT NULL,
 	latitude FLOAT NOT NULL,
@@ -390,5 +402,5 @@ INSERT INTO complaint_categories (code, label, base_priority) VALUES
 ('traffic_jam', 'Traffic jam', 50),
 ('other', 'Other civic issue', 40);
 CREATE TABLE alembic_version (version_num varchar(32) PRIMARY KEY);
-INSERT INTO alembic_version VALUES ('20261213_09');
+INSERT INTO alembic_version VALUES ('20261214_10');
 COMMIT;

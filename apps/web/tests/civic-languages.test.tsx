@@ -164,6 +164,12 @@ before(async () => {
     const body = path.endsWith("/auth/me") ? { id: "resident", name: "Resident Alpha", role: userRole, email_verified: true }
       : path.endsWith("/auth/csrf") ? { csrf_token: "test-csrf" }
       : path.endsWith("/auth/sessions") ? [{ id: "session-1", current: true, created_at: 1792058400, last_seen_at: 1792058400, expires_at: 1792058400 }]
+      : path.endsWith("/admin/worker-availability-alert") ? {
+        alert_active: false, reason: "coverage_available", evaluated_at: 1797218100, timezone: "Asia/Dhaka",
+        window_start_hour: 6, window_end_hour: 20, within_operating_hours: true, backlog_count: 1,
+        demand_threshold: 3, demand_window_minutes: 120, min_unavailable_minutes: 60, high_demand: false,
+        approved_worker_count: 2, explicitly_unavailable_count: 0, all_workers_unavailable: false, workers: [],
+      }
       : path.endsWith("/admin/analytics") ? {
         by_status: emptyAdmin ? {} : { assigned: 2, resolved: 1 }, by_category: emptyAdmin ? {} : { blocked_drain: 3 },
         by_area: emptyAdmin ? [] : [{ area: "Original area name", total: 3, resolved: 1 }],
