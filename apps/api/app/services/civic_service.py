@@ -144,7 +144,7 @@ def road_complaint_counts(reports, cutoff=None):
     )
 
 
-def rank_incidents(db, candidates, limit, offset):
+def rank_incidents(db, candidates, limit, offset, *, keep_unscored=False):
     timestamp = now()
     ids = candidates.with_only_columns(Complaint.id).order_by(None).cte("queue_candidates")
     reports = active_complaint_reports().cte("active_complaint_reports")
@@ -155,15 +155,20 @@ def rank_incidents(db, candidates, limit, offset):
         .subquery()
     )
     roads = road_complaint_counts(reports, timestamp - RECENT_MINUTES * 60).subquery()
-    rows = db.execute(
+    query = (
         select(Complaint, Category.base_priority, witnesses.c.reporters,
                roads.c.recent_reporters, roads.c.incident_count, roads.c.reporters)
-        .join(witnesses, witnesses.c.incident_id == Complaint.id)
+        .join(ids, ids.c.id == Complaint.id)
+        .join(witnesses, witnesses.c.incident_id == Complaint.id, isouter=keep_unscored)
         .join(Category, Category.code == Complaint.category_code)
         .outerjoin(roads, roads.c.road_id == Complaint.road_id)
+        .where(Complaint.incident_id.is_(None), Complaint.kind == "complaint", Complaint.status.in_(OPEN))
     )
     features = []
-    for row, severity, reporters, recent, road_incidents, road_reporters in rows:
+    for row, severity, reporters, recent, road_incidents, road_reporters in db.execute(query):
+        if reporters is None:
+            features.append((row, None))
+            continue
         # Splitting reports into separate incidents cannot create independent road evidence.
         independent_reporters = max(0, (road_reporters or 0) - reporters)
         other_incidents = min((road_incidents or 1) - 1, independent_reporters)

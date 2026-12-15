@@ -100,7 +100,7 @@ export function ComplaintCard({ row }: {
     const { tr, label, date, number } = useCivicLocale();
     const emergency = row.urgency?.band === "emergency";
     return <article className={emergency ? "civic-card civic-card-emergency" : "civic-card"}>
-        <div className="civic-card-meta">{emergency && <span className="civic-badge civic-badge-emergency">{tr("Emergency")}</span>}<span className={`civic-badge ${row.status}`}>{label(row.status)}</span><span>{label(row.category_code)}</span>{row.kind === "road_update" && <span>{tr("Road update \u00B7 ")}{label(row.condition)}</span>}</div>
+        <div className="civic-card-meta">{emergency && <span className="civic-badge civic-badge-emergency">{tr("Emergency")}</span>}<span className={`civic-badge ${row.status}`}>{label(row.status)}</span><span>{label(row.category_code)}</span>{row.kind === "road_update" && <span>{tr("Road update \u00B7 ")}{label(row.condition)}</span>}{row.under_review && <span className="civic-badge disputed">{tr("Under review")}</span>}</div>
         <h3><Link href={`/complaints/${row.id}`}>{row.title}</Link></h3><p>{row.address}</p>
         {row.urgency && <ul className="civic-urgency-reasons">{row.urgency.reasons.map(reason => {
             const text = tr(urgencyReasonLabels[reason.code]);

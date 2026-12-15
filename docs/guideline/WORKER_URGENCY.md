@@ -4,6 +4,8 @@
 
 ## Which reports count
 
+Active assignments stay visible to their assigned worker during moderation and show **Under review**. Assignments with no eligible reports appear after scored jobs, with no urgency score or emergency badge. Review-flagged reports are excluded from urgency scoring, road counts, and ML inputs.
+
 Only complaints linked to an active incident count. Active statuses are `open`, `assigned`, `awaiting_confirmation`, and `disputed`. Resolved, false, and hidden reports and road observations are excluded. A blocked reporter contributes no evidence to the score. An unverified incident under open community-dislike review is excluded until the review is cleared or the incident is verified.
 
 The map and worker queues use this same eligible report set and the incident's canonical `road_id`. `/map/roads` returns `open_reports` for individual eligible reports, including witnesses, and keeps `open_complaints` as the number of distinct active incidents. The worker queue counts each reporter once per incident and once per road in the trailing 30 minutes. The number of other open incidents that add to urgency is capped by how many people on the road reported a different incident and did not report the current one. A missing road ID contributes no road signals. The 30-minute window measures a complaint surge. The map's four-hour window describes recent road observations.
@@ -32,7 +34,11 @@ The ML service fits a standardized logistic regression at startup on 32 training
 | Held-out ranking method | Emergency recall among the first three jobs |
 | --- | --- |
 | Category only | 3 / 6 (50%) |
+| Deployed rules only | 6 / 6 (100%) |
+| Deployed rules plus ML | 6 / 6 (100%) |
 | Demo classifier probability | 6 / 6 (100%) |
+
+The evaluation calls the API's scoring code for both deployed variants. The rules alone recovered every labeled emergency in the top three on these synthetic queues. Adding ML did not improve recall at three on this dataset.
 
 In the worker queue, a model probability of at least 0.65 can add up to eight points within the baseline band. The deterministic threshold controls emergency status. On a timeout, unavailable model, or invalid reply, the entire result uses baseline scores so the page never mixes scoring policies. `source` is `rules_and_demo_model` when the model changes the score and `rules` otherwise.
 

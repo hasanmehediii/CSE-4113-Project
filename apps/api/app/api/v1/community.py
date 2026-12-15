@@ -140,17 +140,22 @@ def assignments(
         ))
         if category:
             candidates = candidates.where(Complaint.category_code == category)
-        ranked = service.rank_incidents(db, candidates, limit, offset)
+        ranked = service.rank_incidents(db, candidates, limit, offset, keep_unscored=True)
         assignments_by_incident = {
             row.complaint_id: row for row in db.scalars(query.where(
                 Assignment.complaint_id.in_([complaint.id for complaint, _ in ranked])
             ))
         }
-        return [
-            assignment_output(assignments_by_incident[complaint.id],
-                              dict(service.public_complaint(db, complaint), urgency=urgency))
-            for complaint, urgency in ranked if complaint.id in assignments_by_incident
-        ]
+        result = []
+        for complaint, urgency in ranked:
+            assignment = assignments_by_incident.get(complaint.id)
+            if assignment is None:
+                continue
+            public = service.public_complaint(db, complaint)
+            if urgency is not None:
+                public["urgency"] = urgency
+            result.append(assignment_output(assignment, public))
+        return result
     if category:
         query = query.join(Complaint, Complaint.id == Assignment.complaint_id).where(
             Complaint.category_code == category
