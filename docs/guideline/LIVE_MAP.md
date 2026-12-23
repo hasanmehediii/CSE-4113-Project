@@ -48,7 +48,7 @@ Change the ranges with `MAP_COMPLAINT_THRESHOLDS` in `.env`. It takes three asce
 
 Airport Road and Mirpur Road (five road IDs) have timestamped history. Every other road returns `insufficient_history` with no number.
 
-The forecast uses only what was known at the issue time: the Dhaka hour, weekday and season of the target, citizen reports from the 4 hours before it, and Open-Meteo rainfall when it is issued now. Missing reports or weather do not block it. If the ML service is down this view shows an error, and the other views keep working.
+The forecast uses only what was known at the issue time: the Dhaka hour, weekday and season of the target, citizen reports from the 4 hours before it, and Open-Meteo rainfall when it is issued now. A road's rain is sent only if its observation time (Open-Meteo `current.time`, read as Asia/Dhaka time) is at or before the issue time; a newer, missing or unusable reading is left out. In the response, `inputs.weather` describes the rain actually sent (`not_used` when none qualified), `inputs.weather_provider` the Open-Meteo result, and `inputs.roads_with_rain` and `inputs.rain_observed_at` how many roads got rain and the latest observation used. Missing reports or weather do not block it. If the ML service is down this view shows an error, and the other views keep working.
 
 The history is **synthetic**, so this demonstrates the method and says nothing about accuracy on real roads. See the [model report](../model-reports/road-forecast-60m.md) for results and training commands, and the [dataset page](../dataset/ROAD_HISTORY_README.md) for the data.
 

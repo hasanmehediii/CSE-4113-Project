@@ -27,7 +27,14 @@ export interface NextHourForecast {
     train_period: [string, string]; test_period: [string, string]; training_samples: number; test_samples: number;
     hazards: Record<StatusHazard, { brier: number; baseline_brier: number }>;
   };
-  inputs: { roads_with_reports: number; weather: "live" | "stale" | "unavailable" | "not_used" };
+  inputs: {
+    roads_with_reports: number;
+    /** Rain actually sent to the model; "not_used" also when every reading was newer than the issue time. */
+    weather: "live" | "stale" | "unavailable" | "not_used";
+    weather_provider?: "live" | "stale" | "unavailable" | "not_requested";
+    roads_with_rain?: number;
+    rain_observed_at?: string | null;
+  };
   roads: ({
     road_id: string; status: "ok" | "insufficient_history";
     observations: Partial<Record<StatusHazard, { status: "reported" | "clear"; last_report_at: number }>>;

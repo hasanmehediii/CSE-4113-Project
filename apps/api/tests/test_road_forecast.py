@@ -1,7 +1,8 @@
 """Issue #21: live updates that expire, complaint counts per road, and the 60-minute forecast."""
 import io
 import json
-from datetime import datetime, timedelta
+import time
+from datetime import UTC, datetime, timedelta
 from urllib.error import URLError
 
 import pytest
@@ -14,6 +15,7 @@ from test_urgency import report as add_report
 
 from app.core.config import Settings, get_settings
 from app.models.civic import Complaint
+from app.services import road_forecast
 from app.services import road_status as rs
 from app.services.road_catalog import MAIN_ROADS
 
@@ -21,10 +23,19 @@ MIRPUR = "dhaka-mirpur-central"
 SUPPORTED = {"dhaka-airport-north", "dhaka-airport-south", "dhaka-mirpur-north", MIRPUR, "dhaka-mirpur-south"}
 
 
+def dhaka_minute(moment: datetime) -> str:
+    """Open-Meteo's `current.time`: Asia/Dhaka wall time to the minute, without an offset."""
+    return moment.astimezone(rs.DHAKA).strftime("%Y-%m-%dT%H:%M")
+
+
+def open_meteo(observed_at: str, rain_1h=2.0, rain_3h=9.0):
+    return lambda: {"roads": {road: {"rain_mm_1h": rain_1h, "rain_mm_3h": rain_3h, "observed_at": observed_at}
+                              for road in MAIN_ROADS}, "city": None}
+
+
 @pytest.fixture
 def env(tmp_path, monkeypatch):
-    monkeypatch.setattr(rs, "_fetch_open_meteo", lambda: {"roads": {
-        road: {"rain_mm_1h": 2.0, "rain_mm_3h": 9.0, "observed_at": "x"} for road in MAIN_ROADS}, "city": None})
+    monkeypatch.setattr(rs, "_fetch_open_meteo", open_meteo(dhaka_minute(datetime.now(rs.DHAKA) - timedelta(minutes=15))))
     yield from test_road_status.status_env.__wrapped__(tmp_path, monkeypatch)
 
 
@@ -155,7 +166,10 @@ def test_forecast_now_sends_recent_reports_and_rain(env, ml):
     assert "traffic" not in sent["roads"][ROAD]
     assert datetime.fromisoformat(body["target_at"]) - datetime.fromisoformat(body["issued_at"]) == timedelta(hours=1)
     assert body["data_source"] == "synthetic" and body["model_version"] == "road-forecast-test"
-    assert body["inputs"] == {"community_window_hours": 4, "roads_with_reports": 1, "weather": "live"}
+    assert body["inputs"] == {"community_window_hours": 4, "roads_with_reports": 1, "weather": "live",
+                              "weather_provider": "live", "roads_with_rain": len(MAIN_ROADS),
+                              "rain_observed_at": body["inputs"]["rain_observed_at"]}
+    assert datetime.fromisoformat(body["inputs"]["rain_observed_at"]) <= datetime.fromisoformat(body["issued_at"])
     rows = {row["road_id"]: row for row in body["roads"]}
     assert rows[MIRPUR]["traffic"] == {"probability": 0.7, "level": "high"}
     assert rows[MIRPUR]["waterlogging"] == {"probability": 0.12, "level": "moderate"}
@@ -183,6 +197,99 @@ def test_forecast_works_without_weather(env, ml, monkeypatch):
     response = forecast(client)
     assert response.status_code == 200 and response.json()["inputs"]["weather"] == "unavailable"
     assert ml[0][1]["roads"] == {}
+
+
+# --- Issue #41: rain must have been observed by the issue time ---------------------------
+
+def issue_minutes_ago(minutes: int) -> datetime:
+    return datetime.now(rs.DHAKA).replace(second=0, microsecond=0) - timedelta(minutes=minutes)
+
+
+def test_a_reading_newer_than_the_issue_time_is_left_out_but_reports_are_used(env, ml, monkeypatch):
+    client, factory = env
+    issued = issue_minutes_ago(5)  # inside the ten-minute window, so the weather is fetched
+    monkeypatch.setattr(rs, "_fetch_open_meteo", open_meteo(dhaka_minute(issued + timedelta(minutes=1)), 30.0, 60.0))
+    report(client, factory, MIRPUR, "traffic_jam", kind="road_update", age_seconds=3600)
+    response = forecast(client, at=issued.isoformat())
+    assert response.status_code == 200, response.text
+    sent = ml[0][1]["roads"]
+    assert set(sent) == {MIRPUR} and sent[MIRPUR]["traffic"]["observed"] is True
+    assert "rain_1h" not in sent[MIRPUR] and "rain_3h" not in sent[MIRPUR]
+    inputs = response.json()["inputs"]
+    assert (inputs["weather"], inputs["weather_provider"]) == ("not_used", "live")
+    assert (inputs["roads_with_rain"], inputs["rain_observed_at"], inputs["roads_with_reports"]) == (0, None, 1)
+
+
+def test_a_reading_observed_exactly_at_the_issue_time_is_used(env, ml, monkeypatch):
+    client, _ = env
+    issued = issue_minutes_ago(5)
+    monkeypatch.setattr(rs, "_fetch_open_meteo", open_meteo(dhaka_minute(issued), 4.5, 12.0))
+    # The issue time is sent in UTC; the provider's offset-free time is read as Dhaka time.
+    response = forecast(client, at=issued.astimezone(UTC).isoformat())
+    assert response.status_code == 200, response.text
+    sent = ml[0][1]["roads"]
+    assert set(sent) == set(MAIN_ROADS)
+    assert all((entry["rain_1h"], entry["rain_3h"]) == (4.5, 12.0) for entry in sent.values())
+    inputs = response.json()["inputs"]
+    assert (inputs["weather"], inputs["roads_with_rain"]) == ("live", len(MAIN_ROADS))
+    assert datetime.fromisoformat(inputs["rain_observed_at"]) == issued
+    assert inputs["rain_observed_at"].endswith("+06:00")
+
+
+def test_a_cached_reading_known_at_the_issue_time_is_used_when_the_provider_fails(env, ml, monkeypatch):
+    client, _ = env
+    issued = issue_minutes_ago(2)
+    observed = dhaka_minute(issued - timedelta(minutes=20))
+    rs._weather_cache.update(value={"fetched_at": "earlier", "city": None, "roads": {
+        road: {"rain_mm_1h": 1.5, "rain_mm_3h": 6.0, "observed_at": observed} for road in MAIN_ROADS}},
+        at=time.time() - 20 * 60)  # past the 10-minute refresh, inside the 1-hour stale limit
+
+    def down():
+        raise URLError("offline")
+
+    monkeypatch.setattr(rs, "_fetch_open_meteo", down)
+    response = forecast(client, at=issued.isoformat())
+    assert response.status_code == 200, response.text
+    assert ml[0][1]["roads"][MIRPUR] == {"rain_1h": 1.5, "rain_3h": 6.0}
+    inputs = response.json()["inputs"]
+    assert (inputs["weather"], inputs["weather_provider"], inputs["roads_with_rain"]) == ("stale", "stale", len(MAIN_ROADS))
+    assert inputs["rain_observed_at"] == datetime.fromisoformat(observed).replace(tzinfo=rs.DHAKA).isoformat()
+
+
+def test_an_unavailable_reading_leaves_rain_out_and_keeps_reports(env, ml, monkeypatch):
+    client, factory = env
+
+    def down():
+        raise URLError("offline")
+
+    monkeypatch.setattr(rs, "_fetch_open_meteo", down)
+    report(client, factory, MIRPUR, "road_flooding", kind="road_update", age_seconds=600)
+    response = forecast(client, at=issue_minutes_ago(1).isoformat())
+    assert response.status_code == 200, response.text
+    assert ml[0][1]["roads"] == {MIRPUR: {"waterlogging": {"observed": True, "age_hours": pytest.approx(0.15, abs=0.02)}}}
+    inputs = response.json()["inputs"]
+    assert (inputs["weather"], inputs["weather_provider"]) == ("unavailable", "unavailable")
+    assert (inputs["roads_with_rain"], inputs["rain_observed_at"], inputs["roads_with_reports"]) == (0, None, 1)
+
+
+@pytest.mark.parametrize("reading", [
+    None, {}, {"rain_mm_1h": 1.0, "rain_mm_3h": 2.0}, {"rain_mm_1h": 1.0, "rain_mm_3h": 2.0, "observed_at": "x"},
+    {"rain_mm_1h": None, "rain_mm_3h": 2.0, "observed_at": "2026-07-13T17:00"},
+    {"rain_mm_1h": -1.0, "rain_mm_3h": 2.0, "observed_at": "2026-07-13T17:00"},
+    {"rain_mm_1h": 1.0, "rain_mm_3h": float("nan"), "observed_at": "2026-07-13T17:00"},
+    {"rain_mm_1h": True, "rain_mm_3h": 2.0, "observed_at": "2026-07-13T17:00"},
+    {"rain_mm_1h": 1.0, "rain_mm_3h": 2.0, "observed_at": "2026-07-13T17:31"},
+])
+def test_missing_unusable_or_newer_readings_are_rejected(reading):
+    assert road_forecast.rain_known_at(reading, datetime.fromisoformat("2026-07-13T17:30:00+06:00")) is None
+
+
+def test_offsets_are_respected_and_the_boundary_is_inclusive():
+    issued = datetime.fromisoformat("2026-07-13T17:30:00+06:00")
+    reading = {"rain_mm_1h": 0, "rain_mm_3h": 3, "observed_at": "2026-07-13T17:30"}
+    assert road_forecast.rain_known_at(reading, issued) == ({"rain_1h": 0.0, "rain_3h": 3.0}, issued)
+    # 11:31 UTC is 17:31 in Dhaka: one minute after the issue time.
+    assert road_forecast.rain_known_at({**reading, "observed_at": "2026-07-13T11:31:00+00:00"}, issued) is None
 
 
 def test_prediction_outage_leaves_live_and_complaint_layers_working(env, monkeypatch):
