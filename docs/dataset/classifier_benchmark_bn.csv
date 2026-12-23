@@ -1,0 +1,85 @@
+id,text_bn,category,tags
+bd01,"আমাদের গলির ড্রেনটা পলিথিন আর প্লাস্টিকের বোতলে ভরে গেছে, পানি একদম নামছে না।",blocked_drain,standard
+bd02,"ড্রেইনে ময়লা আটকায় গেছে, বৃষ্টির পানি সরতেসে না ভাই।",blocked_drain,informal
+bd03,"drain ta pura block, ময়লা clean করার কেউ নাই।",blocked_drain,mixed
+bd04,বাজারের পেছনের নালাটা মাছের আঁশ আর আবর্জনায় বুজে গেছে।,blocked_drain,standard
+bd05,নর্দমার মুখে কাঠের টুকরা আর ইট পড়ে পানি আটকে আছে।,blocked_drain,standard
+bd06,"drain clogged hoye ase, পানি উল্টা দিকে ফিরে আসতেসে।",blocked_drain,mixed;confusable
+bd07,"সিটি কর্পোরেশন অনেক দিন ড্রেন পরিষ্কার করে নাই, কাদা জমে ড্রেন ভরাট।",blocked_drain,informal
+bd08,রাস্তার পাশের ড্রেনে বালু আর সিমেন্ট ফেলে রাখায় ড্রেন বন্ধ হয়ে গেছে।,blocked_drain,confusable
+bd09,নালায় গাছের পাতা আর কাগজ জমে পানি চলাচল বন্ধ।,blocked_drain,standard
+bd10,ড্রেন আটকে থাকায় অল্প বৃষ্টিতেই উঠানে পানি উঠে যাচ্ছে।,blocked_drain,confusable
+bd11,"Pls drain ta clean koren, garbage e full block.",blocked_drain,mixed;romanized
+bd12,"ড্রেনের জালিতে ময়লা আটকে আছে, পানি ঢুকতে পারছে না।",blocked_drain,standard
+bd13,"নালা ভর্তি ময়লা, মশা জন্মাচ্ছে, পানি নড়েই না।",blocked_drain,informal
+bd14,"ড্রেনের ভেতর বস্তা ভর্তি আবর্জনা কেউ ফেলে গেছে, পুরো লাইন জ্যাম।",blocked_drain,informal
+om01,"স্কুলগেটের পাশে একটা গর্তের মুখ খোলা, ঢাকনাটা কে যেন নিয়ে গেছে।",open_manhole,standard
+om02,"মেনহোলের ঢাকনা ভাঙ্গা, রাতে রিকশার চাকা ঢুকে উল্টে গেছিল।",open_manhole,informal
+om03,"manhole er cover nai, রাতে অন্ধকারে খুব risky।",open_manhole,mixed
+om04,"ফুটপাতের মাঝখানে স্যুয়ারেজের মুখ খোলা পড়ে আছে, কেউ পা দিলেই নিচে।",open_manhole,confusable
+om05,"ঢাকনা সরে গিয়ে ম্যানহোলটা অর্ধেক খোলা, একজন বয়স্ক মানুষ পড়ে গিয়ে আহত হয়েছেন।",open_manhole,standard
+om06,"রাস্তার মোড়ে লোহার ঢাকনাটা চুরি গেছে, লোকজন ইট দিয়ে ঘিরে রেখেছে।",open_manhole,standard
+om07,"Open manhole near the bus stand, please cover it fast.",open_manhole,mixed;romanized
+om08,"ম্যানহোলের ঢাকনা দেবে গেছে, গাড়ি গেলেই ঝাঁকি খায় আর পাশে ফাঁকা।",open_manhole,informal
+om09,"ঢাকনাবিহীন গর্তে পানি জমে থাকায় বোঝা যায় না, পথচারীরা পড়ে যাচ্ছে।",open_manhole,confusable
+om10,"মেইনহোলের মুখ খোলা, কোনো সাইনবোর্ড বা বেরিকেড নাই।",open_manhole,informal
+om11,গলির ভেতরের ম্যানহোলের কংক্রিট স্ল্যাব ভেঙে নিচে পড়ে গেছে।,open_manhole,standard
+om12,"manhole dhakna chara pore ache, bacchader niye bhoy lagtese",open_manhole,mixed;romanized
+om13,"পানি জমে আছে কিন্তু আসল সমস্যা হলো নিচে খোলা ম্যানহোল, কেউ দেখতে পায় না।",open_manhole,confusable
+om14,"ম্যানহোলের চারপাশ ভেঙে বড় গর্ত হয়ে গেছে, ঢাকনা ঝুলে আছে।",open_manhole,standard
+rf01,"আজকের ভারী বৃষ্টিতে মেইন রোডে হাঁটু পানি, রিকশা ছাড়া চলা যাচ্ছে না।",road_flooding,standard
+rf02,"এক ঘণ্টার বৃষ্টিতে পুরো রাস্তা নদী হয়ে গেছে, গাড়ি বন্ধ হয়ে আটকে আছে।",road_flooding,informal
+rf03,"road e full pani, office jaite parlam na aaj.",road_flooding,mixed;romanized
+rf04,"বৃষ্টি থামার পরও রাস্তায় কোমর পানি, বাস চলাচল বন্ধ।",road_flooding,standard
+rf05,"আজ সকালের ঝড়বৃষ্টিতে মোড়ের রাস্তা ডুবে গেছে, মোটরসাইকেল চালানো অসম্ভব।",road_flooding,standard
+rf06,"রাস্তায় এত পানি যে দোকানের ভিতরে ঢুকে গেছে, এখনই পাম্প লাগবে।",road_flooding,informal
+rf07,"heavy rain er por road totally underwater, traffic jam ভয়াবহ।",road_flooding,mixed
+rf08,"কাল রাতের বৃষ্টিতে রাস্তায় পানি উঠে গেছে, এখনও নামেনি।",road_flooding,standard
+rf09,"প্রতিবারের মতো না, আজকেই প্রথম এত পানি উঠল রাস্তায়, অ্যাম্বুলেন্স ঢুকতে পারছে না।",road_flooding,confusable
+rf10,"বৃষ্টির পানিতে সড়ক তলিয়ে গেছে, স্কুলের বাচ্চারা বাড়ি ফিরতে পারছে না।",road_flooding,standard
+rf11,"Road flooded after today's rain, cars stuck in knee deep water.",road_flooding,mixed;romanized
+rf12,"রাস্তায় হঠাৎ জলাবদ্ধতা, রিকশাওয়ালারা দ্বিগুণ ভাড়া চাইছে।",road_flooding,confusable
+rf13,"ড্রেনের পানি উপচে না, বৃষ্টির পানিতেই রাস্তা ডুবে গেছে, হাঁটা যাচ্ছে না।",road_flooding,confusable
+rf14,"পানির নিচে রাস্তার গর্ত দেখা যাচ্ছে না, আজ দুইটা রিকশা উল্টে গেছে।",road_flooding,confusable
+wr01,"দশ বছর ধরে দেখছি একটু বৃষ্টি হলেই এই গলিটা ডুবে যায়, কেউ স্থায়ী ব্যবস্থা নেয় না।",waterlogging_recurring,confusable
+wr02,"বারবার অভিযোগ দিয়েছি, তবু প্রতি মাসেই বৃষ্টির পর একই জায়গায় পানি জমে থাকে।",waterlogging_recurring,standard
+wr03,"every year same problem, বর্ষা আসলেই এই রাস্তায় পানি জমে।",waterlogging_recurring,mixed
+wr04,"এই জায়গাটা স্থায়ীভাবে নিচু, সারা মৌসুম পানি জমেই থাকে।",waterlogging_recurring,standard
+wr05,"প্রত্যেক বছর জুন-জুলাই মাসে বাসার সামনে পানি জমে, এইবারও তাই।",waterlogging_recurring,informal
+wr06,"pani jome thake shara borsha, kono permanent solution nai.",waterlogging_recurring,mixed;romanized
+wr07,"যতবার বৃষ্টি হয় ততবার স্কুলের মাঠ পানিতে ভরে যায়, কয়েক দিন থাকে।",waterlogging_recurring,standard
+wr08,"জলাবদ্ধতা এখানে নিত্যদিনের ঘটনা, বর্ষাকালে দুই সপ্তাহ পানি নামে না।",waterlogging_recurring,standard
+wr09,"Chronic waterlogging in this lane every monsoon, needs a long-term fix.",waterlogging_recurring,mixed;romanized
+wr10,"গত তিন বছর ধরে একই রাস্তায় পানি জমার সমস্যা, এবার মেরামতের পরেও ঠিক হয়নি।",waterlogging_recurring,confusable
+wr11,"আমাদের গলিতে সবসময় পানি জমে থাকে, এটা নতুন কিছু না।",waterlogging_recurring,informal
+wr12,"বৃষ্টি হলেই হয়, এই মোড়টা প্রতিবার ডুবে, এলাকাবাসী বিরক্ত।",waterlogging_recurring,informal
+wr13,ড্রেন পরিষ্কার করার পরেও প্রতি বর্ষায় একই জায়গায় পানি দাঁড়িয়ে থাকে।,waterlogging_recurring,confusable
+wr14,"আজও পানি জমেছে, এই নিয়ে এই মাসে চতুর্থবার।",waterlogging_recurring,confusable
+so01,"পায়খানার লাইনের ময়লা পানি গলিতে ছড়িয়ে পড়ছে, ভীষণ গন্ধ।",sewage_overflow,standard
+so02,স্যুয়ারেজের পাইপ ফেটে বাসার নিচতলায় নোংরা পানি ঢুকছে।,sewage_overflow,standard
+so03,"sewer line overflow, রাস্তায় কালো দুর্গন্ধযুক্ত পানি।",sewage_overflow,mixed
+so04,"টয়লেটের পানি উল্টে আসছে, বিল্ডিংয়ের সবার বাথরুমে ময়লা।",sewage_overflow,informal
+so05,"নর্দমার কালো পানি খাবার পানির লাইনে মিশে যাচ্ছে বলে মনে হচ্ছে, পানিতে গন্ধ।",sewage_overflow,confusable
+so06,"সুয়ারেজ উপচায়ে রাস্তায় মল ভাসতেসে, বাচ্চারা অসুস্থ হচ্ছে।",sewage_overflow,informal
+so07,Sewage water overflowing from the main line onto the footpath.,sewage_overflow,mixed;romanized
+so08,ম্যানহোলের ঢাকনা ঠিক আছে কিন্তু নিচ থেকে নোংরা পানি বের হয়ে আসছে।,sewage_overflow,confusable
+so09,"ড্রেন বন্ধ না, স্যানিটারি লাইন উপচে পড়ছে, দুর্গন্ধে টেকা যায় না।",sewage_overflow,confusable
+so10,"septic tank er pani rastay chole asche, gondho e thaka jay na.",sewage_overflow,mixed;romanized
+so11,"বৃষ্টি ছাড়াই রাস্তায় মলমূত্র মেশানো পানি, ডায়রিয়ার ভয়।",sewage_overflow,standard
+so12,পয়ঃলাইন লিক করে মসজিদের সামনে ময়লা পানি জমেছে।,sewage_overflow,standard
+so13,বাড়ির সেপটিক ট্যাংক উপচে পাশের ড্রেন আর রাস্তায় ময়লা যাচ্ছে।,sewage_overflow,confusable
+so14,নোংরা পানি ওভারফ্লো হইয়া পুরা রাস্তা ভাসায়া দিসে।,sewage_overflow,informal;mixed
+ot01,"ঠিকাদার রাস্তা খুঁড়ে রেখে চলে গেছে, তিন মাসে কাজ একটুও এগোয়নি।",other,standard
+ot02,আমাদের এলাকার নতুন ড্রেনের নকশা কোথায় দেখতে পাব?,other,standard
+ot03,ড্রেন পরিষ্কারের কর্মীরা কবে আসবেন জানতে চাই।,other,confusable
+ot04,"construction er maal rastay rekhe dise, hata jay na.",other,mixed;romanized
+ot05,"ধন্যবাদ, গত সপ্তাহে ড্রেন পরিষ্কার করা হয়েছে, এখন ভালো আছে।",other,confusable
+ot06,"রাস্তা মেরামতের পর ড্রেনের ঢাল ঠিক রাখা হয়নি, ইঞ্জিনিয়ার দিয়ে দেখানো দরকার।",other,confusable
+ot07,Drain cover replace korar kaj kobe shuru hobe?,other,mixed;romanized;confusable
+ot08,এলাকায় ড্রেনেজ নিয়ে একটা গণশুনানি করলে ভালো হতো।,other,standard
+ot09,"পাশের বিল্ডিংয়ের নির্মাণসামগ্রী ড্রেনের স্ল্যাবের উপর রাখা, যেকোনো সময় স্ল্যাব ভাঙতে পারে।",other,confusable
+ot10,"সড়কের পাশে কেউ রাতে অবৈধ সংযোগ দিয়ে পাইপ বসাচ্ছে, তদন্ত দরকার।",other,standard
+ot11,ড্রেনেজ বিভাগের হেল্পলাইনে ফোন করে কাউকে পাওয়া যায় না।,other,informal
+ot12,Just a suggestion: আমাদের ওয়ার্ডে আরও ডাস্টবিন বসানো হোক।,other,mixed
+ot13,"ফুটপাত উঁচু করার কাজ চলছে, ড্রেনের মুখগুলো বন্ধ হয়ে যাবে কিনা চিন্তায় আছি।",other,confusable
+ot14,গত মাসে করা অভিযোগের কোনো আপডেট পাইনি।,other,standard

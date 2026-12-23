@@ -20,6 +20,8 @@ from app.core.config import REPO_ROOT, get_settings
 from app.models.classifier import CATEGORIES, make_pipeline, normalize_text
 
 DEFAULT_DATASET = REPO_ROOT / "docs/dataset/drainage_complaints_bn.csv"
+# Hand-written held-out complaints scored by app.evaluate_classifier; never train on them.
+BENCHMARK_DATASET = REPO_ROOT / "docs/dataset/classifier_benchmark_bn.csv"
 
 
 def read_dataset(path: Path) -> tuple[list[str], list[str], dict]:
@@ -62,10 +64,22 @@ def read_dataset(path: Path) -> tuple[list[str], list[str], dict]:
     )
 
 
+def benchmark_texts(path: Path = BENCHMARK_DATASET) -> set[str]:
+    if not path.is_file():
+        return set()
+    with path.open(encoding="utf-8-sig", newline="") as source:
+        return {normalize_text(row.get("text_bn") or "") for row in csv.DictReader(source)}
+
+
 def train(dataset: Path, output: Path, data_source: str = "synthetic", seed: int = 42) -> dict:
     if data_source not in {"synthetic", "real", "mixed"}:
         raise ValueError("data_source must be synthetic, real, or mixed.")
     texts, labels, stats = read_dataset(dataset)
+    if set(texts) & benchmark_texts():
+        raise ValueError(
+            f"Training data shares texts with the held-out benchmark {BENCHMARK_DATASET.name}; "
+            "remove them so the benchmark stays independent."
+        )
     test_count = max(len(CATEGORIES), math.ceil(len(texts) * 0.2))
     x_train, x_test, y_train, y_test = train_test_split(
         texts, labels, test_size=test_count, random_state=seed, stratify=labels
