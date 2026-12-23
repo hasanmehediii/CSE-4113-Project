@@ -52,7 +52,7 @@ Every other road is reported as `insufficient_history`. The [dataset page](../da
 
 - **Target:** whether the road is jammed or waterlogged in the Dhaka hour that contains issue time + 60 minutes.
 - **Calendar inputs:** target hour, weekday, Friday/Saturday flag, season and road.
-- **Recent inputs:** the latest observation of each hazard in the last 4 hours with its age, and rain in the last 1 and 3 hours.
+- **Recent inputs:** the latest observation of each hazard in the last 4 hours with its age, and rain in the last 1 and 3 hours. When serving, the API sends a road's rain only if it was observed at or before the issue time (#41).
 - **Gaps:** half of the observations and a fifth of the rain readings are hidden at random in training and testing, because citizens do not report every hour and the weather service can fail.
 - **No look-ahead:** inputs stop at the issue hour. A test changes later hours and checks that earlier inputs stay the same.
 - **Model:** one gradient-boosted tree classifier per hazard. The model that was tested is the one that is served.

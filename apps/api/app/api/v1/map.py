@@ -181,7 +181,9 @@ def predictions(
 
     `mode=scenario` (default) answers for the target time `at` and the rainfall you give.
     `mode=forecast` forecasts 60 minutes after the issue time `at` (default now) from road
-    history, recent citizen reports and measured rain; `rainfall_mm` is not used."""
+    history, recent citizen reports and rain observed by the issue time; `rainfall_mm` is not
+    used. `inputs.weather` describes the rain actually sent, `inputs.weather_provider` the
+    Open-Meteo result."""
     if at is None and mode == "scenario":
         raise HTTPException(422, "Choose a date and time for the scenario")
     at = at or datetime.now(UTC)
