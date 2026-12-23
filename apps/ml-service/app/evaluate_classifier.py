@@ -12,6 +12,7 @@ import csv
 import hashlib
 import json
 from collections import Counter
+from collections.abc import Sequence
 from pathlib import Path
 
 from sklearn.metrics import accuracy_score, classification_report, confusion_matrix, f1_score
@@ -19,7 +20,7 @@ from sklearn.metrics import accuracy_score, classification_report, confusion_mat
 from app.core.config import get_settings
 from app.models.classifier import CATEGORIES, ComplaintClassifier, normalize_text
 from app.train import BENCHMARK_DATASET as BENCHMARK
-from app.train import DEFAULT_DATASET, read_dataset
+from app.train import DEFAULT_DATASETS, datasets_hash, read_datasets
 
 # standard: plain written Bangla. informal: colloquial forms and misspellings. mixed: Bangla and
 # English together. romanized: Latin script only. confusable: written to sit near another category.
@@ -56,17 +57,21 @@ def read_benchmark(path: Path = BENCHMARK) -> list[dict]:
     return rows
 
 
-def check_independent(model: ComplaintClassifier, benchmark: Path, rows: list[dict], training: Path):
+def check_independent(model: ComplaintClassifier, benchmark: Path, rows: list[dict],
+                      training: Path | Sequence[Path]):
     """Refuse a benchmark that the model was trained on or that shares texts with its data."""
+    training = [training] if isinstance(training, Path | str) else list(training)
+    training = [Path(path) for path in training]
     trained_on = model.metadata.get("dataset_sha256")
     if trained_on == hashlib.sha256(benchmark.read_bytes()).hexdigest():
         raise ValueError("The model was trained on the benchmark itself; retrain on the training data.")
-    if trained_on != hashlib.sha256(training.read_bytes()).hexdigest():
+    if trained_on != datasets_hash(training):
         raise ValueError(
-            f"The model was trained on {model.metadata.get('dataset')!r}, not {training.name}. "
-            "Pass that file with --training-dataset so overlap can be checked."
+            f"The model was trained on {model.metadata.get('dataset')!r}, not "
+            f"{' + '.join(path.name for path in training)}. Pass those files with "
+            "--training-dataset (repeat it for several) so overlap can be checked."
         )
-    seen = set(read_dataset(training)[0])
+    seen = set(read_datasets(training)[0])
     leaked = [row["id"] for row in rows if row["text"] in seen]
     if leaked:
         raise ValueError(f"Benchmark texts also occur in the training data: {', '.join(leaked)}.")
@@ -109,7 +114,8 @@ def evaluate(model: ComplaintClassifier, rows: list[dict]) -> dict:
     }
 
 
-def run(model_path: Path, benchmark: Path = BENCHMARK, training: Path = DEFAULT_DATASET) -> dict:
+def run(model_path: Path, benchmark: Path = BENCHMARK,
+        training: Path | Sequence[Path] = DEFAULT_DATASETS) -> dict:
     model = ComplaintClassifier.load(model_path)
     rows = read_benchmark(benchmark)
     check_independent(model, benchmark, rows, training)
@@ -133,14 +139,15 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--model", type=Path, default=get_settings().model_path)
     parser.add_argument("--benchmark", type=Path, default=BENCHMARK)
-    parser.add_argument("--training-dataset", type=Path, default=DEFAULT_DATASET,
-                        help="the CSV the model was trained on, to check for overlap")
+    parser.add_argument("--training-dataset", type=Path, action="append",
+                        help="a CSV the model was trained on, to check for overlap; repeat for "
+                             "several (default: the bundled training datasets)")
     parser.add_argument("--output", type=Path, help="also write the report as JSON")
     args = parser.parse_args()
     if not args.model.is_file():
         parser.exit(1, f"No classifier at {args.model}. Train one first: python -m app.train\n")
     try:
-        report = run(args.model, args.benchmark, args.training_dataset)
+        report = run(args.model, args.benchmark, args.training_dataset or DEFAULT_DATASETS)
     except (ValueError, OSError) as error:
         parser.exit(1, f"Evaluation failed: {error}\n")
     if args.output:

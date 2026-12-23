@@ -1,4 +1,8 @@
-"""Train, evaluate, and save a replaceable complaint classifier: python -m app.train."""
+"""Train, evaluate, and save a replaceable complaint classifier: python -m app.train.
+
+By default it trains on the Bengali template dataset and the romanized and mixed-script
+complaints together (DEFAULT_DATASETS). Pass --dataset, repeated if needed, to use other CSVs.
+"""
 
 import argparse
 import csv
@@ -7,6 +11,7 @@ import json
 import math
 import os
 from collections import Counter
+from collections.abc import Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 from tempfile import NamedTemporaryFile
@@ -17,9 +22,12 @@ from sklearn.metrics import accuracy_score, classification_report, confusion_mat
 from sklearn.model_selection import train_test_split
 
 from app.core.config import REPO_ROOT, get_settings
-from app.models.classifier import CATEGORIES, make_pipeline, normalize_text
+from app.models.classifier import CATEGORIES, PIPELINE_SETTINGS, make_pipeline, normalize_text
 
 DEFAULT_DATASET = REPO_ROOT / "docs/dataset/drainage_complaints_bn.csv"
+# Hand-written romanized, English and mixed-script complaints (issue #40).
+ROMANIZED_DATASET = REPO_ROOT / "docs/dataset/drainage_complaints_romanized.csv"
+DEFAULT_DATASETS = (DEFAULT_DATASET, ROMANIZED_DATASET)
 # Hand-written held-out complaints scored by app.evaluate_classifier; never train on them.
 BENCHMARK_DATASET = REPO_ROOT / "docs/dataset/classifier_benchmark_bn.csv"
 
@@ -64,6 +72,29 @@ def read_dataset(path: Path) -> tuple[list[str], list[str], dict]:
     )
 
 
+def read_datasets(paths: Sequence[Path]) -> tuple[list[str], list[str], dict]:
+    """Read and merge several CSVs; a text labeled differently in two files is refused."""
+    merged: dict[str, str] = {}
+    rows = 0
+    for path in paths:
+        texts, labels, stats = read_dataset(path)
+        rows += stats["input_rows"]
+        for text, label in zip(texts, labels, strict=True):
+            if merged.setdefault(text, label) != label:
+                raise ValueError(f"{path.name}: a text is labeled differently in another dataset.")
+    counts = Counter(merged.values())
+    return list(merged), list(merged.values()), {
+        "input_rows": rows, "unique_rows": len(merged), "duplicates_removed": rows - len(merged),
+        "class_counts": dict(counts),
+    }
+
+
+def datasets_hash(paths: Sequence[Path]) -> str:
+    """One file keeps its own SHA-256, so models trained on a single CSV are unchanged."""
+    hashes = [hashlib.sha256(Path(path).read_bytes()).hexdigest() for path in paths]
+    return hashes[0] if len(hashes) == 1 else hashlib.sha256("\n".join(hashes).encode()).hexdigest()
+
+
 def benchmark_texts(path: Path = BENCHMARK_DATASET) -> set[str]:
     if not path.is_file():
         return set()
@@ -71,10 +102,13 @@ def benchmark_texts(path: Path = BENCHMARK_DATASET) -> set[str]:
         return {normalize_text(row.get("text_bn") or "") for row in csv.DictReader(source)}
 
 
-def train(dataset: Path, output: Path, data_source: str = "synthetic", seed: int = 42) -> dict:
+def train(dataset: Path | Sequence[Path], output: Path, data_source: str = "synthetic",
+          seed: int = 42) -> dict:
     if data_source not in {"synthetic", "real", "mixed"}:
         raise ValueError("data_source must be synthetic, real, or mixed.")
-    texts, labels, stats = read_dataset(dataset)
+    datasets = [dataset] if isinstance(dataset, Path | str) else list(dataset)
+    datasets = [Path(path) for path in datasets]
+    texts, labels, stats = read_datasets(datasets)
     if set(texts) & benchmark_texts():
         raise ValueError(
             f"Training data shares texts with the held-out benchmark {BENCHMARK_DATASET.name}; "
@@ -92,13 +126,15 @@ def train(dataset: Path, output: Path, data_source: str = "synthetic", seed: int
     evaluation_model.fit(x_train, y_train)
     predictions = evaluation_model.predict(x_test)
     timestamp = datetime.now(UTC)
-    dataset_hash = hashlib.sha256(dataset.read_bytes()).hexdigest()
+    dataset_hash = datasets_hash(datasets)
     metadata = {
         "model_version": timestamp.strftime("%Y%m%dT%H%M%S%fZ") + "-" + dataset_hash[:12],
         "trained_at": timestamp.isoformat(),
         "data_source": data_source,
-        "dataset": dataset.name,
+        "dataset": " + ".join(path.name for path in datasets),
+        "datasets": [{"name": path.name, "sha256": datasets_hash([path])} for path in datasets],
         "dataset_sha256": dataset_hash,
+        "pipeline_settings": {**PIPELINE_SETTINGS, "ngram_range": list(PIPELINE_SETTINGS["ngram_range"])},
         "sklearn_version": sklearn.__version__,
         "algorithm": "character TF-IDF (2-5 grams) + balanced logistic regression",
         "seed": seed,
@@ -146,7 +182,8 @@ def train(dataset: Path, output: Path, data_source: str = "synthetic", seed: int
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--dataset", type=Path, default=DEFAULT_DATASET)
+    parser.add_argument("--dataset", type=Path, action="append",
+                        help="training CSV; repeat to combine files (default: the bundled datasets)")
     parser.add_argument("--output", type=Path, default=get_settings().model_path)
     parser.add_argument(
         "--data-source", choices=["synthetic", "real", "mixed"], default="synthetic"
@@ -154,7 +191,7 @@ def main() -> None:
     parser.add_argument("--seed", type=int, default=42)
     args = parser.parse_args()
     try:
-        metadata = train(args.dataset, args.output, args.data_source, args.seed)
+        metadata = train(args.dataset or DEFAULT_DATASETS, args.output, args.data_source, args.seed)
     except (ValueError, OSError) as error:
         parser.exit(1, f"Training failed: {error}\n")
     print(json.dumps(metadata, ensure_ascii=False, indent=2))

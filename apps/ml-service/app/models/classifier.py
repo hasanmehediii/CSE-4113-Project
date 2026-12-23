@@ -23,14 +23,24 @@ def normalize_text(text: str) -> str:
     return " ".join(unicodedata.normalize("NFC", text).split())
 
 
-def make_pipeline() -> Pipeline:
+# Settings of the served pipeline, chosen by app.experiment_romanized on its development split
+# (issue #40). Word-bounded n-grams keep romanized words apart; change these only from its results.
+PIPELINE_SETTINGS = {"analyzer": "char_wb", "ngram_range": (2, 5), "C": 4.0}
+
+
+def make_pipeline(analyzer: str | None = None, ngram_range: tuple[int, int] | None = None,
+                  C: float | None = None) -> Pipeline:
     # Character features retain Bengali vowel signs and handle modest spelling variation.
+    settings = PIPELINE_SETTINGS
     return Pipeline(
         [
-            ("tfidf", TfidfVectorizer(analyzer="char", ngram_range=(2, 5), sublinear_tf=True)),
+            ("tfidf", TfidfVectorizer(analyzer=analyzer or settings["analyzer"],
+                                      ngram_range=ngram_range or settings["ngram_range"],
+                                      sublinear_tf=True)),
             (
                 "classifier",
-                LogisticRegression(max_iter=1000, class_weight="balanced", random_state=42),
+                LogisticRegression(C=C or settings["C"], max_iter=1000, class_weight="balanced",
+                                   random_state=42),
             ),
         ]
     )

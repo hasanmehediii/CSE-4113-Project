@@ -6,13 +6,13 @@ import pytest
 
 from app import evaluate_classifier as bench
 from app.models.classifier import CATEGORIES, ComplaintClassifier
-from app.train import DEFAULT_DATASET, read_dataset, train
+from app.train import DEFAULT_DATASET, DEFAULT_DATASETS, read_dataset, train
 
 
 @pytest.fixture(scope="module")
 def model_path(tmp_path_factory):
     path = tmp_path_factory.mktemp("model") / "classifier.joblib"
-    train(DEFAULT_DATASET, path)
+    train(DEFAULT_DATASETS, path)
     return path
 
 

@@ -1,7 +1,8 @@
 # DubsiBhai ML Service
 
-FastAPI service for Bengali complaint classification. The initial model uses the synthetic
-CSV in `docs/dataset/drainage_complaints_bn.csv` and predicts six categories:
+FastAPI service for Bengali complaint classification. The model is trained on the synthetic
+CSV in `docs/dataset/drainage_complaints_bn.csv` together with the hand-written romanized and
+mixed-script complaints in `docs/dataset/drainage_complaints_romanized.csv`, and predicts six categories:
 `blocked_drain`, `open_manhole`, `road_flooding`, `waterlogging_recurring`, `sewage_overflow`, and `other`.
 
 The service also hosts an independent **Dhaka road-risk model** for rainwater obstruction
@@ -113,11 +114,15 @@ After replacing the default CSV with real examples:
 ./train.ps1 -DataSource real
 ```
 
-Or point to a separate file, with paths resolved from your current directory:
+Or point to other files, with paths resolved from your current directory. Passing `-Dataset`
+replaces the bundled datasets; list several to combine them:
 
 ```powershell
 ./train.ps1 -Dataset ../../docs/dataset/real_complaints_bn.csv -DataSource real
+./train.ps1 -Dataset ../../docs/dataset/drainage_complaints_bn.csv,../../docs/dataset/real_complaints_bn.csv -DataSource mixed
 ```
+
+The Python command takes `--dataset` once per file.
 
 Use `-DataSource mixed` if combining synthetic and real examples. The source flag records
 your declaration; it does not detect the origin of individual rows.
@@ -132,7 +137,8 @@ The final serving model is then refitted on all unique texts; the holdout metric
 evaluation model, not an independent evaluation of that final refit.
 
 Initial synthetic run: **360 rows, 295 unique texts, 65 duplicates removed; 236 training and
-59 holdout examples; 98.3% holdout accuracy and 0.983 macro F1**.
+59 holdout examples; 98.3% holdout accuracy and 0.983 macro F1**. With the romanized data
+(issue #40) the holdout has 95 examples and a macro F1 of 0.876, because romanized rows are harder.
 Template variants can appear in both splits, so these scores do not measure performance on
 real residents' complaints.
 
@@ -144,9 +150,17 @@ uv run python -m app.evaluate_classifier --output ../../docs/model-reports/class
 ```
 
 It reports macro F1, per-category precision and recall, a confusion matrix, accuracy by tag and
-every error. The current model scores **0.649 macro F1** there and fails on romanized text; see
-[the benchmark report](../../docs/model-reports/classifier-benchmark-bn.md). The evaluator
-refuses a model trained on the benchmark, and training refuses data that shares a text with it.
+every error. The evaluator refuses a model trained on the benchmark, and training refuses data
+that shares a text with it.
+
+The model trained on Bengali templates only scored **0.649 macro F1** and failed on romanized
+text ([benchmark report](../../docs/model-reports/classifier-benchmark-bn.md)). With the
+romanized data and settings tuned on a development split it scores **0.845**; see
+[the romanized experiment](../../docs/model-reports/classifier-romanized.md). Reproduce it with:
+
+```powershell
+uv run python -m app.experiment_romanized --output ../../docs/model-reports/classifier-romanized.report.json
+```
 
 The training pipeline follows scikit-learn's
 [TF-IDF](https://scikit-learn.org/stable/modules/generated/sklearn.feature_extraction.text.TfidfVectorizer.html)
