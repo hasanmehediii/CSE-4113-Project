@@ -172,6 +172,11 @@ Ten citizens reporting the same blockage create **one incident, ten preserved re
 - Points are awarded only once an incident is verified by **5 verified citizens** or **3 approved workers** (1 point per distinct reporter per incident). Five citizen dislikes route an incident to the mayor for false-report review.
 - Road observations remain independent, and resolved or false incidents are never reused for new blockages.
 
+### ML evaluation
+
+- The complaint classifier got 54 of 84 independently written fictional complaints right (macro F1 of 0.649). It got 2 of 11 Latin-script examples right. [Classifier benchmark and reproduction steps](docs/model-reports/classifier-benchmark-bn.md)
+- On simulated road history, the 60-minute waterlogging forecast reduced Brier score by 48% relative to a road-by-hour baseline under the training input assumptions. The reduction fell to 22% with hour-old rain readings and 11% without rain data. [Forecast results across all six input scenarios](docs/model-reports/road-forecast-60m.md)
+
 ### Current gaps & verification notes
 
 - **Prediction quality & inputs:** Current road-risk predictions use simulated data with uncalibrated probabilities; the weather widget is separate and scenario rainfall is user-entered.

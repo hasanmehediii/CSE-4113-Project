@@ -62,7 +62,7 @@ On the 73 complaints written in Bengali script, 52 are correct (71%).
 - **Keywords beat meaning on confusable rows.** ম্যানহোলের ঢাকনা ঠিক আছে কিন্তু নিচ থেকে নোংরা পানি বের হয়ে আসছে (the cover is fine, but dirty water comes out) is labelled `open_manhole`, and an open sewer mouth on the footpath is labelled `sewage_overflow`. The two complaints that rule a category out (ড্রেন বন্ধ না, ড্রেনের পানি উপচে না) were classified correctly, but two rows are too few to say the model handles negation.
 - **Recurring and acute flooding overlap.** A recurring complaint about a playground that floods every time it rains is labelled `road_flooding`, and a sudden জলাবদ্ধতা is labelled `waterlogging_recurring`, because the templates tie that word to the recurring class.
 
-Every prediction and error is listed in [classifier-benchmark-bn.report.json](classifier-benchmark-bn.report.json).
+The [JSON report](classifier-benchmark-bn.report.json) includes aggregate metrics and lists each misclassified complaint with its predicted category and confidence.
 
 ## Limits
 
