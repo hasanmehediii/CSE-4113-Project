@@ -1,5 +1,7 @@
 # Bengali complaint classifier: independent benchmark
 
+> This page reports the model before issue #40. The default training now adds romanized and mixed-script complaints and scores **0.845 macro F1** on this benchmark: see [classifier-romanized.md](classifier-romanized.md). To reproduce the numbers below, train on the Bengali CSV only with the pipeline settings before #40, as `app.experiment_romanized` does for its baseline.
+
 Model: `20261223T193419985397Z-b958a49536db`, trained by `python -m app.train` on the synthetic dataset `drainage_complaints_bn.csv` (SHA-256 prefix `b958a49536db`). Benchmark: [`docs/dataset/classifier_benchmark_bn.csv`](../dataset/classifier_benchmark_bn.csv), 84 complaints.
 
 The [synthetic holdout](classifier-synthetic-v1.md) scored 0.983 macro F1, but variants of the same templates appear on both sides of that split. This benchmark was written by hand, separately from the templates, to see how the classifier handles complaints phrased in other ways.
