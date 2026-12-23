@@ -59,8 +59,8 @@
 
 - [Project structure](docs/architecture/MONOREPO_ARCHITECTURE.md)
 - [System design](docs/architecture/SYSTEM_DESIGN.md)
-- [Developer setup: run the complete project](DEVELOPMENT.md)
-- [Team work distribution: Moin, Biplob, Nafisha and Mehedi](TEAM_WORK_DISTRIBUTION.md)
+- [Developer setup](#how-to-run)
+- [Team roles and responsibilities](#team-details)
 - [Civic app setup and workflows](docs/guideline/CIVIC_DEVELOPMENT.md)
 - [Live map, Google Maps switch and road-risk model](docs/guideline/LIVE_MAP.md)
 - [Automatic release versions after dev-to-main merges](docs/guideline/RELEASES.md)
