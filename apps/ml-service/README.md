@@ -134,7 +134,19 @@ evaluation model, not an independent evaluation of that final refit.
 Initial synthetic run: **360 rows, 295 unique texts, 65 duplicates removed; 236 training and
 59 holdout examples; 98.3% holdout accuracy and 0.983 macro F1**.
 Template variants can appear in both splits, so these scores do not measure performance on
-real residents' complaints. Keep independent real examples for a later evaluation.
+real residents' complaints.
+
+An independent, hand-written benchmark of 84 complaints lives in
+`docs/dataset/classifier_benchmark_bn.csv`. Score the saved model on it with:
+
+```powershell
+uv run python -m app.evaluate_classifier --output ../../docs/model-reports/classifier-benchmark-bn.report.json
+```
+
+It reports macro F1, per-category precision and recall, a confusion matrix, accuracy by tag and
+every error. The current model scores **0.649 macro F1** there and fails on romanized text; see
+[the benchmark report](../../docs/model-reports/classifier-benchmark-bn.md). The evaluator
+refuses a model trained on the benchmark, and training refuses data that shares a text with it.
 
 The training pipeline follows scikit-learn's
 [TF-IDF](https://scikit-learn.org/stable/modules/generated/sklearn.feature_extraction.text.TfidfVectorizer.html)
