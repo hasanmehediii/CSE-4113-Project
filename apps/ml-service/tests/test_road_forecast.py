@@ -30,20 +30,85 @@ def by_road(result):
     return {row["road_id"]: row for row in result["roads"]}
 
 
-def test_training_rows_use_only_the_past():
-    """Changing an hour must never change the inputs of forecasts issued before it."""
+@pytest.mark.parametrize("options", [{}, *training.SCENARIOS.values()], ids=["default", *training.SCENARIOS])
+def test_training_rows_use_only_the_past(options):
+    """Changing an hour must never change the inputs of forecasts issued before it, in any scenario."""
     start = datetime.fromisoformat("2025-06-01T00:00:00+06:00")
     times = [start + timedelta(hours=h) for h in range(48)]
     rain = np.arange(48, dtype=float)
     labels = {"road": np.zeros((48, 2), dtype=int)}
-    before, _, hours = training.build_rows(times, rain, labels)
+    before, _, hours = training.build_rows(times, rain, labels, **options)
     changed_rain, changed = rain.copy(), {"road": labels["road"].copy()}
     changed_rain[20:] += 100
     changed["road"][20:] = 1
-    after, targets, _ = training.build_rows(times, changed_rain, changed)
+    after, targets, _ = training.build_rows(times, changed_rain, changed, **options)
     earlier = hours <= 20  # issued at hour 19 or before
     np.testing.assert_array_equal(before[earlier], after[earlier])
     assert targets[hours == 20].tolist() == [[1, 1]]
+
+
+def test_scenario_inputs_match_their_definition():
+    start = datetime.fromisoformat("2025-06-01T00:00:00+06:00")
+    times = [start + timedelta(hours=h) for h in range(200)]
+    rain = np.arange(200, dtype=float)
+    labels = {"road": np.ones((200, 2), dtype=int)}
+    column = forecast.FEATURES.index
+    rows = {name: training.build_rows(times, rain, labels, **options)
+            for name, options in training.SCENARIOS.items()}
+    fresh, _, hours = rows["fresh"]
+    issue = hours - 1
+    assert (fresh[:, column("traffic_age_h")] == 0).all() and (fresh[:, column("rain_1h_mm")] == issue).all()
+    usual = rows["as_trained"][0]
+    np.testing.assert_array_equal(usual, training.build_rows(times, rain, labels)[0])
+    sparse = rows["sparse_reports"][0][:, column("traffic_observed")]
+    seen = ~np.isnan(usual[:, column("traffic_observed")])
+    reported = ~np.isnan(sparse)
+    assert 0 < reported.sum() < seen.sum() and not (reported & ~seen).any()
+    assert np.isnan(rows["no_reports"][0][:, column("waterlogging_observed")]).all()
+    stale = rows["stale_rain"][0][:, column("rain_1h_mm")]
+    known = ~np.isnan(usual[:, column("rain_1h_mm")])
+    np.testing.assert_array_equal(~np.isnan(stale), known)
+    assert (stale[known] == issue[known] - training.STALE_RAIN_HOURS).all()
+    assert np.isnan(rows["rain_unavailable"][0][:, column("rain_3h_mm")]).all()
+    for bad in ({"rain_lag": forecast.OBSERVATION_HOURS}, {"report_age": -1}):
+        with pytest.raises(ValueError, match="0 to 3 hours"):
+            training.build_rows(times, rain, labels, **bad)
+
+
+def test_small_empty_and_single_outcome_groups_are_not_scored():
+    def group(n, positives):
+        actual = np.zeros(n)
+        actual[:positives] = 1
+        return training.score_group(np.full(n, 0.3), np.full(n, 0.5), actual)
+
+    for (n, positives), status in {(0, 0): "no_samples", (training.MIN_GROUP_SAMPLES - 1, 10): "too_few_samples",
+                                   (500, 0): "single_outcome", (500, 500): "single_outcome"}.items():
+        row = group(n, positives)
+        assert (row["status"], row["samples"], row["positives"]) == (status, n, positives)
+        assert row["brier"] is row["baseline_brier"] is row["improvement"] is None
+    scored = group(200, 50)
+    assert scored["status"] == "ok"
+    assert (scored["brier"], scored["baseline_brier"]) == (pytest.approx(0.19), pytest.approx(0.25))
+    assert scored["improvement"] == pytest.approx(1 - 0.19 / 0.25, abs=1e-4)
+
+
+def test_scenarios_score_every_hazard_on_the_same_held_out_hours(artifact):
+    evaluation = artifact["metadata"]["evaluation"]
+    scenarios = evaluation["scenarios"]
+    assert list(scenarios) == list(training.SCENARIOS)
+    for hazard in forecast.HAZARDS:
+        headline = evaluation["hazards"][hazard]
+        for name, scores in scenarios.items():
+            row = scores[hazard]
+            assert row["status"] == "ok", name
+            assert (row["samples"], row["positives"]) == (evaluation["test_samples"], headline["test_positives"])
+            assert row["baseline_brier"] == headline["baseline_brier"]
+        assert scenarios["as_trained"][hazard]["brier"] == headline["brier"]
+    water = {name: scores["waterlogging"]["brier"] for name, scores in scenarios.items()}
+    # Rain drives the simulated waterlogging: an hour-old reading is worse than a current one and
+    # better than none, and every scenario still beats the road-by-hour average.
+    assert water["fresh"] < water["as_trained"] < water["stale_rain"] < water["rain_unavailable"]
+    assert water["rain_unavailable"] < scenarios["rain_unavailable"]["waterlogging"]["baseline_brier"]
 
 
 def test_split_is_chronological_and_the_model_beats_the_road_by_hour_average(artifact):

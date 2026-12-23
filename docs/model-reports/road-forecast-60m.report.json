@@ -1,6 +1,6 @@
 {
-  "model_version": "road-forecast-60m-v1-879159f92951",
-  "trained_at": "2026-12-14T13:24:59.225543+00:00",
+  "model_version": "road-forecast-60m-v1-95802804532e",
+  "trained_at": "2026-12-23T19:25:48.134050+00:00",
   "data_source": "synthetic",
   "notice": "Trained on simulated history. Not observed Dhaka traffic or flooding, and not a verified forecast.",
   "history_file": "dhaka-road-history-hourly.csv",
@@ -62,6 +62,118 @@
         "training_positives": 2128,
         "test_positives": 1960
       }
-    }
+    },
+    "scenarios": {
+      "fresh": {
+        "traffic": {
+          "samples": 43800,
+          "positives": 15728,
+          "status": "ok",
+          "brier": 0.1542,
+          "baseline_brier": 0.1648,
+          "improvement": 0.0645
+        },
+        "waterlogging": {
+          "samples": 43800,
+          "positives": 1960,
+          "status": "ok",
+          "brier": 0.0183,
+          "baseline_brier": 0.0418,
+          "improvement": 0.5616
+        }
+      },
+      "as_trained": {
+        "traffic": {
+          "samples": 43800,
+          "positives": 15728,
+          "status": "ok",
+          "brier": 0.1542,
+          "baseline_brier": 0.1648,
+          "improvement": 0.0642
+        },
+        "waterlogging": {
+          "samples": 43800,
+          "positives": 1960,
+          "status": "ok",
+          "brier": 0.0216,
+          "baseline_brier": 0.0418,
+          "improvement": 0.4819
+        }
+      },
+      "sparse_reports": {
+        "traffic": {
+          "samples": 43800,
+          "positives": 15728,
+          "status": "ok",
+          "brier": 0.1542,
+          "baseline_brier": 0.1648,
+          "improvement": 0.0643
+        },
+        "waterlogging": {
+          "samples": 43800,
+          "positives": 1960,
+          "status": "ok",
+          "brier": 0.0222,
+          "baseline_brier": 0.0418,
+          "improvement": 0.4695
+        }
+      },
+      "no_reports": {
+        "traffic": {
+          "samples": 43800,
+          "positives": 15728,
+          "status": "ok",
+          "brier": 0.1542,
+          "baseline_brier": 0.1648,
+          "improvement": 0.0644
+        },
+        "waterlogging": {
+          "samples": 43800,
+          "positives": 1960,
+          "status": "ok",
+          "brier": 0.0223,
+          "baseline_brier": 0.0418,
+          "improvement": 0.4652
+        }
+      },
+      "stale_rain": {
+        "traffic": {
+          "samples": 43800,
+          "positives": 15728,
+          "status": "ok",
+          "brier": 0.1554,
+          "baseline_brier": 0.1648,
+          "improvement": 0.0568
+        },
+        "waterlogging": {
+          "samples": 43800,
+          "positives": 1960,
+          "status": "ok",
+          "brier": 0.0326,
+          "baseline_brier": 0.0418,
+          "improvement": 0.2196
+        }
+      },
+      "rain_unavailable": {
+        "traffic": {
+          "samples": 43800,
+          "positives": 15728,
+          "status": "ok",
+          "brier": 0.1555,
+          "baseline_brier": 0.1648,
+          "improvement": 0.0567
+        },
+        "waterlogging": {
+          "samples": 43800,
+          "positives": 1960,
+          "status": "ok",
+          "brier": 0.037,
+          "baseline_brier": 0.0418,
+          "improvement": 0.1139
+        }
+      }
+    },
+    "scenario_min_samples": 100,
+    "stale_rain_hours": 1
   }
 }
