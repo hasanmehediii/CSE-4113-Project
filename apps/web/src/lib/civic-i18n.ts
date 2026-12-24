@@ -33,6 +33,9 @@ export const civicTranslations: Record<string, string> = {
   // Voice notes, in-app camera and GPS-only reports.
   "Voice recording is not supported in this browser. Type your description instead.": "এই ব্রাউজারে ভয়েস রেকর্ড করা যায় না। বিবরণ লিখে দিন।",
   "Microphone access was blocked. Allow it in your browser settings, or type your description.": "মাইক্রোফোন ব্যবহারের অনুমতি দেওয়া হয়নি। ব্রাউজারের সেটিংসে অনুমতি দিন, অথবা বিবরণ লিখে দিন।",
+  "Requesting microphone…": "মাইক্রোফোনের অনুমতি চাওয়া হচ্ছে…",
+  "Waiting for microphone permission…": "মাইক্রোফোন অনুমতির জন্য অপেক্ষা করা হচ্ছে…",
+  "Could not start voice recording. Try again, or type your description.": "ভয়েস রেকর্ডিং শুরু করা যায়নি। আবার চেষ্টা করুন, অথবা বিবরণ লিখে দিন।",
   "Nothing was recorded. Try again.": "কিছু রেকর্ড হয়নি। আবার চেষ্টা করুন।",
   "Your words were added to the description. Check and correct them if needed.": "আপনার কথাগুলো বিবরণে যোগ হয়েছে। প্রয়োজনে দেখে ঠিক করে নিন।",
   "No speech was recognised. Your recording is attached; add a short description.": "কোনো কথা শনাক্ত করা যায়নি। রেকর্ডিং যুক্ত আছে; একটি ছোট বিবরণ লিখুন।",
