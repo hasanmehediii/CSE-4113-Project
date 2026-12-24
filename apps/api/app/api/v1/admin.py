@@ -84,7 +84,7 @@ def applications(
         select(WorkerApplication, User)
         .join(User, User.id == WorkerApplication.user_id)
         .where(WorkerApplication.status == status)
-        .order_by(WorkerApplication.submitted_at)
+        .order_by(WorkerApplication.submitted_at.asc(), WorkerApplication.user_id.asc())
         .offset(offset)
         .limit(30)
     ).all()
@@ -136,7 +136,7 @@ def moderation(
     rows = db.scalars(
         select(ModerationCase)
         .where(ModerationCase.status == status)
-        .order_by(ModerationCase.created_at.desc())
+        .order_by(ModerationCase.created_at.desc(), ModerationCase.id.desc())
         .offset(offset)
         .limit(30)
     ).all()
