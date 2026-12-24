@@ -864,7 +864,7 @@ test("road search persists across live map layer panels with localized clear and
 
   const layerTabs = [...document.querySelectorAll<HTMLButtonElement>(".road-mode-tabs button")];
   // Traffic & water (index 3)
-  await act(async () => { layerTabs[3].click(); });
+  await openLayer(3, ".road-avoid");
   assert.equal(search.value, "dhanmondi");
   assert.equal(document.querySelectorAll(".road-status-list .city-map-road").length, 1);
   assert.ok(content().includes("Dhanmondi Road 12"));
@@ -878,6 +878,8 @@ test("road search persists across live map layer panels with localized clear and
   });
   assert.equal(document.querySelectorAll(".road-status-list .city-map-road").length, 0);
   assert.ok(content().includes("No roads match your search."));
+  assert.ok(content().includes("No matching roads to avoid right now."));
+  assert.ok(!content().includes("No main road needs avoiding right now."));
 
   // Complaint counts (index 4)
   await act(async () => { layerTabs[4].click(); });

@@ -45,7 +45,7 @@ function reportCondition(row: Complaint) {
 }
 
 export default function CityMap() {
-  const { language, tr, label, number } = useCivicLocale();
+  const { tr, label, number } = useCivicLocale();
   const now = useNow();
   const roadFeed = useResource<Road[]>("/map/roads?main_only=true", 20000);
   // An observation expires on time even if the next refresh fails.
@@ -100,11 +100,10 @@ export default function CityMap() {
     finally { if (request === predictionRequest.current) setPredicting(false); }
   }
   const search = normalizeRoadQuery(query);
-  const searchLanguage = search ? language : "";
   const selectedRoads = useMemo(() => {
-    const translate = searchLanguage ? (value: string) => civicText(value, searchLanguage) : undefined;
+    const translate = search ? (value: string) => civicText(value, "bn") : undefined;
     return (roadRows || []).filter(row => (predictionMode || ownList || condition === "all" || row.condition === condition) && matchesRoadSearch(row, search, translate));
-  }, [roadRows, condition, search, predictionMode, ownList, searchLanguage]);
+  }, [roadRows, condition, search, predictionMode, ownList]);
   const layerColors = useMemo(() => {
     if (complaintMode) return Object.fromEntries((roadRows || []).map(road => [road.id, complaintColor(complaintLevel(road, scale.data))]));
     // Before a forecast arrives every road is "no data", never its live condition.
@@ -169,9 +168,9 @@ export default function CityMap() {
               <h3 className="city-map-list-title">{tr(text.list || (panel === "reports" ? "Latest community reports" : "Road conditions"))}</h3>
               {(roads.loading || reports.loading) && <p className="city-map-loading" role="status">{tr("Loading…")}</p>}
               {predictionMode && <RoadPredictionPanel at={at} rain={rain} horizon={horizon} hazard={hazard} forecast={result} error={forecastError} predicting={predicting} stale={scenarioChanged} onAt={setAt} onRain={setRain} onHorizon={setHorizon} onHazard={setHazard} onPredict={predict} />}
-              {statusMode && <RoadStatusPanel data={roadStatus.data} loading={roadStatus.loading} error={roadStatus.error} retry={() => void roadStatus.reload()} source={statusSource} onSource={setStatusSource} hazard={statusHazard} onHazard={setStatusHazard} now={now} roads={selectedRoads} focusId={focus?.id} onSelectRoad={selectRoad} query={query} onClearSearch={() => setQuery("")} />}
-              {complaintMode && <ComplaintCountPanel roads={selectedRoads} scale={scale.data} loading={scale.loading} error={scale.error} retry={() => void scale.reload()} focusId={focus?.id} onSelectRoad={selectRoad} query={query} onClearSearch={() => setQuery("")} />}
-              {forecastMode && <NextHourPanel forecast={nextHourData} loading={nextHour.loading} error={nextHour.error} retry={() => void nextHour.reload()} issuedAt={issuedAt} onIssuedAt={setIssuedAt} hazard={statusHazard} onHazard={setStatusHazard} roads={selectedRoads} focusId={focus?.id} onSelectRoad={selectRoad} query={query} onClearSearch={() => setQuery("")} />}
+              {statusMode && <RoadStatusPanel data={roadStatus.data} loading={roads.loading || roadStatus.loading} error={roadStatus.error} retry={() => void roadStatus.reload()} source={statusSource} onSource={setStatusSource} hazard={statusHazard} onHazard={setStatusHazard} now={now} roads={selectedRoads} focusId={focus?.id} onSelectRoad={selectRoad} query={query} onClearSearch={() => setQuery("")} />}
+              {complaintMode && <ComplaintCountPanel roads={selectedRoads} scale={scale.data} loading={roads.loading || scale.loading} error={scale.error} retry={() => void scale.reload()} focusId={focus?.id} onSelectRoad={selectRoad} query={query} onClearSearch={() => setQuery("")} />}
+              {forecastMode && <NextHourPanel forecast={nextHourData} loading={roads.loading || nextHour.loading} error={nextHour.error} retry={() => void nextHour.reload()} issuedAt={issuedAt} onIssuedAt={setIssuedAt} hazard={statusHazard} onHazard={setStatusHazard} roads={selectedRoads} focusId={focus?.id} onSelectRoad={selectRoad} query={query} onClearSearch={() => setQuery("")} />}
               {selected && !predictionMode && <RoadReportForm key={selected.id} road={selected} onClose={() => setFocus(null)} onSaved={() => { void roads.reload(); void reports.reload(); void roadStatus.reload(); }} />}
               {!ownList && (panel === "reports" && !predictionMode ? selectedReports.map(row => <Link className="city-map-report" key={row.id} href={`/complaints/${row.id}`}><div><span className={`civic-badge ${row.status}`}>{label(row.status)}</span><span>{label(row.category_code)}</span></div><h3>{row.title}</h3><p>{row.address}</p><span className="city-map-report-link">{tr("View report")} →</span></Link>) : selectedRoads.map(row => { const risk = !scenarioChanged && result?.roads.find(r => r.road_id === row.id); const probability = risk ? hazard === "waterlogging" ? risk.waterlogging_probability : risk.traffic_probability : null; return <button type="button" className="city-map-road" key={row.id} aria-pressed={focus?.id === row.id} onClick={() => selectRoad(row)}><span><strong>{row.name}</strong>{predictionMode ? <span className="road-risk-value">{probability === null ? "—" : `${number(Math.round(probability * 100))}%`}</span> : <span className={`civic-badge ${row.condition}`}>{label(row.condition)}</span>}</span><small>{row.segment_from ? `${row.segment_from} → ${row.segment_to}` : `${number(row.open_complaints)}${tr(" open · ")}${number(row.historical_reports_90d)}${tr(" in 90 days")}`}</small>{predictionMode && probability !== null && <small>{tr(result?.aggregation === "maximum_segment_probability" ? "Highest segment probability · uncalibrated" : "Model probability · uncalibrated")}</small>}{!predictionMode && row.sensitivity === "high" && <small className="city-map-sensitivity">{tr("Historically sensitive")}</small>}</button>; }))}
               {!ownList && !roads.loading && !reports.loading && !(panel === "reports" ? selectedReports.length : selectedRoads.length) && <div className="city-map-empty"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.3" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0Z" /><circle cx="12" cy="10" r="2.5" /></svg><h3>{tr("Nothing in this view yet")}</h3><p>{tr(query || condition !== "all" ? "Try another search or show all conditions." : panel === "reports" ? "Community reports will appear here as people share updates." : "Roads will appear here when the city road catalog is added.")}</p>{query || condition !== "all" ? <button type="button" onClick={() => { setQuery(""); setCondition("all"); }}>{tr("Clear filters")}</button> : <Link href="/complaints/new">{tr("Share a local update")} →</Link>}</div>}

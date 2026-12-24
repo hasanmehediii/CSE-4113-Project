@@ -348,6 +348,7 @@ export const civicTranslations: Record<string, string> = {
   "Search the map": "মানচিত্রে খুঁজুন", "Search a road, area or report": "রাস্তা, এলাকা বা অভিযোগ খুঁজুন",
   "Clear search": "খোঁজ মুছুন",
   "No roads match your search.": "আপনার খোঁজের সাথে কোনো রাস্তা মেলেনি।",
+  "No matching roads to avoid right now.": "আপনার খোঁজের সাথে মেলা কোনো রাস্তা এখন এড়িয়ে চলার দরকার নেই।",
   "Try another road name or clear your search.": "অন্য রাস্তার নাম লিখে খুঁজুন অথবা খোঁজ মুছে ফেলুন।",
   "Public map · No account needed": "উন্মুক্ত মানচিত্র · অ্যাকাউন্ট প্রয়োজন নেই", "Map activity": "মানচিত্রের তথ্য",
   "Updates every 20s": "প্রতি ২০ সেকেন্ডে আপডেট", "Recent reports": "সাম্প্রতিক তথ্য", "Roads": "রাস্তা", "Road conditions": "রাস্তার অবস্থা",

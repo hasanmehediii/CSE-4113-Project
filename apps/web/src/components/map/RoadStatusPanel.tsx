@@ -33,7 +33,8 @@ export default function RoadStatusPanel(props: Props) {
   const cityHour = city ? Number(city.observed_at.slice(11, 13)) : 12;
   const [icon, conditionEn, conditionBn] = city && city.weather_code != null ? condition(city.weather_code, cityHour >= 6 && cityHour < 18) : ["", "", ""];
   const isSearching = Boolean(props.query?.trim());
-  const avoid = (data?.avoid_now ?? []).filter(item => !isSearching || Boolean(roadById(item.road_id)));
+  const allAvoid = data?.avoid_now ?? [];
+  const avoid = allAvoid.filter(item => !isSearching || Boolean(roadById(item.road_id)));
   return <section className="road-status-panel" aria-label={tr("Traffic & water")}>
     {data && <div className="road-avoid">
       {city && <p className="road-avoid-city">
@@ -42,7 +43,7 @@ export default function RoadStatusPanel(props: Props) {
       </p>}
       <h3>{tr("Roads to avoid now")}</h3>
       {avoid.length === 0
-        ? <p className="road-avoid-empty">{tr("No main road needs avoiding right now.")}</p>
+        ? <p className="road-avoid-empty">{tr(isSearching && allAvoid.length > 0 ? "No matching roads to avoid right now." : "No main road needs avoiding right now.")}</p>
         : <ul className="road-avoid-list">
           {avoid.map(item => {
             const road = roadById(item.road_id);
