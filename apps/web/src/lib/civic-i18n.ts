@@ -451,6 +451,8 @@ export const civicTranslations: Record<string, string> = {
   "Unread notifications": "অপঠিত বিজ্ঞপ্তি",
   "Total notifications": "মোট বিজ্ঞপ্তি",
   "Could not load notifications.": "বিজ্ঞপ্তি লোড করা যায়নি।",
+  "That page is empty. Returned to the previous page.": "এই পৃষ্ঠায় কোনো তথ্য নেই। আগের পৃষ্ঠায় ফিরিয়ে নেওয়া হয়েছে।",
+  "Refresh": "রিফ্রেশ",
   "Worker coverage watch": "কর্মী উপস্থিতি পর্যবেক্ষণ",
   "Zero worker coverage during high demand": "উচ্চ চাহিদার সময়ে কোনো কর্মী পাওয়া যাচ্ছে না",
   "No coverage alert right now": "এই মুহূর্তে কোনো অনুপস্থিতি সতর্কতা নেই",
