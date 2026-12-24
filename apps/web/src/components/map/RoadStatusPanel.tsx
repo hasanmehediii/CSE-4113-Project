@@ -2,6 +2,7 @@
 import { useCivicLocale } from "@/hooks/useCivicLocale";
 import type { Road } from "@/lib/civic";
 import { Feedback } from "../CivicUI";
+import RoadSearchEmpty from "./RoadSearchEmpty";
 import { condition } from "./DhakaWeather";
 import {
   AVOID_REASON_LABELS, RAIN_BAND_LABELS, SOURCE_LABELS, STATUS_LABELS, STATUS_SOURCES, communityValue, statusValue,
@@ -16,6 +17,7 @@ interface Props {
   source: StatusSource; onSource: (source: StatusSource) => void;
   hazard: StatusHazard; onHazard: (hazard: StatusHazard) => void;
   now: number; roads: Road[]; focusId?: string; onSelectRoad: (road: Road) => void;
+  query?: string; onClearSearch?: () => void;
 }
 
 export default function RoadStatusPanel(props: Props) {
@@ -30,7 +32,8 @@ export default function RoadStatusPanel(props: Props) {
   const roadById = (id: string) => props.roads.find(road => road.id === id);
   const cityHour = city ? Number(city.observed_at.slice(11, 13)) : 12;
   const [icon, conditionEn, conditionBn] = city && city.weather_code != null ? condition(city.weather_code, cityHour >= 6 && cityHour < 18) : ["", "", ""];
-  const avoid = data?.avoid_now ?? [];
+  const isSearching = Boolean(props.query?.trim());
+  const avoid = (data?.avoid_now ?? []).filter(item => !isSearching || Boolean(roadById(item.road_id)));
   return <section className="road-status-panel" aria-label={tr("Traffic & water")}>
     {data && <div className="road-avoid">
       {city && <p className="road-avoid-city">
@@ -77,6 +80,7 @@ export default function RoadStatusPanel(props: Props) {
     </div>
     <Feedback loading={props.loading && !data} error={props.error} retry={props.retry} />
     <div className="road-status-list">
+      {props.roads.length === 0 && !props.loading && !props.error && <RoadSearchEmpty query={props.query ?? ""} onClear={props.onClearSearch} />}
       {props.roads.map(road => {
         const row = data?.roads.find(item => item.road_id === road.id);
         const value = statusValue(row, source, hazard, props.now);
