@@ -6,6 +6,7 @@ import { dhakaDateTime, dhakaMoment } from "@/lib/road-map";
 import type { NextHourForecast } from "@/lib/road-layers";
 import { STATUS_LABELS, type StatusHazard } from "@/lib/road-status";
 import { Feedback } from "../CivicUI";
+import RoadSearchEmpty from "./RoadSearchEmpty";
 
 const WEATHER: Record<NextHourForecast["inputs"]["weather"], string> = {
   live: "Open-Meteo rainfall", stale: "last known Open-Meteo rainfall",
@@ -18,6 +19,7 @@ interface Props {
   issuedAt: string | null; onIssuedAt: (value: string | null) => void;
   hazard: StatusHazard; onHazard: (hazard: StatusHazard) => void;
   roads: Road[]; focusId?: string; onSelectRoad: (road: Road) => void;
+  query?: string; onClearSearch?: () => void;
 }
 
 export default function NextHourPanel(props: Props) {
@@ -59,6 +61,7 @@ export default function NextHourPanel(props: Props) {
       <div><dt>{tr("Model")}</dt><dd className="road-model-version">{forecast.model_version}</dd></div>
     </dl>}
     <div className="road-status-list">
+      {props.roads.length === 0 && !props.loading && !props.error && <RoadSearchEmpty query={props.query ?? ""} onClear={props.onClearSearch} />}
       {props.roads.map(road => {
         const row = forecast?.roads.find(item => item.road_id === road.id);
         const value = row?.status === "ok" ? row[hazard] : null;

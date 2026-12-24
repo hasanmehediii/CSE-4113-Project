@@ -848,6 +848,59 @@ test("map filters and search cover roads and reports, preserving markers and sel
   assert.equal(document.querySelectorAll(".city-map-panel-tabs button")[1].getAttribute("aria-pressed"), "true");
 });
 
+test("road search persists across live map layer panels with localized clear and empty states", async () => {
+  mapFixtures = true;
+  await mount(CityMap);
+  const search = document.querySelector<HTMLInputElement>(".city-map-search input")!;
+  assert.equal(document.querySelector(".city-map-search-clear"), null);
+
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, "value")!.set!.call(search, "dhanmondi");
+    search.dispatchEvent(new dom.window.Event("input", { bubbles: true }));
+  });
+  const clearBtn = document.querySelector<HTMLButtonElement>(".city-map-search-clear");
+  assert.ok(clearBtn);
+  assert.equal(clearBtn.getAttribute("aria-label"), "Clear search");
+
+  const layerTabs = [...document.querySelectorAll<HTMLButtonElement>(".road-mode-tabs button")];
+  // Traffic & water (index 3)
+  await openLayer(3, ".road-avoid");
+  assert.equal(search.value, "dhanmondi");
+  assert.equal(document.querySelectorAll(".road-status-list .city-map-road").length, 1);
+  assert.ok(content().includes("Dhanmondi Road 12"));
+  await act(async () => { document.querySelector<HTMLButtonElement>(".road-status-list .city-map-road")!.click(); });
+  assert.equal(document.querySelector(".road-status-list .city-map-road")?.getAttribute("aria-pressed"), "true");
+
+  // Search with no matches across status, complaints, and forecast layers
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, "value")!.set!.call(search, "no-such-road");
+    search.dispatchEvent(new dom.window.Event("input", { bubbles: true }));
+  });
+  assert.equal(document.querySelectorAll(".road-status-list .city-map-road").length, 0);
+  assert.ok(content().includes("No roads match your search."));
+  assert.ok(content().includes("No matching roads to avoid right now."));
+  assert.ok(!content().includes("No main road needs avoiding right now."));
+
+  // Complaint counts (index 4)
+  await act(async () => { layerTabs[4].click(); });
+  assert.equal(search.value, "no-such-road");
+  assert.ok(content().includes("No roads match your search."));
+
+  // Next 60 minutes (index 5)
+  await act(async () => { layerTabs[5].click(); });
+  assert.equal(search.value, "no-such-road");
+  assert.ok(content().includes("No roads match your search."));
+
+  // Switch to Bangla and verify localized clear + empty state
+  await toggle();
+  assert.equal(document.querySelector(".city-map-search-clear")?.getAttribute("aria-label"), "খোঁজ মুছুন");
+  assert.ok(content().includes("আপনার খোঁজের সাথে কোনো রাস্তা মেলেনি।"));
+  await act(async () => { document.querySelector<HTMLButtonElement>(".road-search-empty button")!.click(); });
+  assert.equal(search.value, "");
+  assert.equal(document.querySelector(".city-map-search-clear"), null);
+  assert.equal(document.querySelectorAll(".road-status-list .city-map-road").length, 2);
+});
+
 test("selecting a map road preserves the draft across languages and submits its road ID", async () => {
   mapFixtures = true;
   await mount(CityMap);
