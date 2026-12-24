@@ -18,7 +18,7 @@ type Props = {
   onBusy?: (busy: boolean) => void;
 };
 
-type Phase = "idle" | "recording" | "transcribing" | "ready";
+type Phase = "idle" | "requesting" | "recording" | "transcribing" | "ready";
 
 export default function VoiceNoteRecorder({ disabled = false, onRecording, onTranscript, onBusy }: Props) {
   const { tr, number, language } = useCivicLocale();
@@ -28,52 +28,120 @@ export default function VoiceNoteRecorder({ disabled = false, onRecording, onTra
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const recorder = useRef<MediaRecorder | null>(null);
+  const activeStream = useRef<MediaStream | null>(null);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
+  const starting = useRef(false);
+  const requestId = useRef(0);
   const alive = useRef(true);
   const languageRef = useRef(language);
+  const onBusyRef = useRef(onBusy);
   useEffect(() => { languageRef.current = language; }, [language]);
+  useEffect(() => { onBusyRef.current = onBusy; }, [onBusy]);
+
+  function stopTimer() {
+    if (timer.current !== null) {
+      clearInterval(timer.current);
+      timer.current = null;
+    }
+  }
+
+  function releaseStream(stream?: MediaStream | null) {
+    const target = stream ?? activeStream.current;
+    target?.getTracks().forEach(track => track.stop());
+    if (!stream || stream === activeStream.current) {
+      activeStream.current = null;
+    }
+  }
 
   useEffect(() => {
     alive.current = true; // React may run effects twice in development; re-arm after the dry run.
     return () => {
       alive.current = false;
-      if (timer.current) clearInterval(timer.current);
-      recorder.current?.stream.getTracks().forEach(track => track.stop());
+      requestId.current += 1;
+      starting.current = false;
+      stopTimer();
+      const currentRecorder = recorder.current;
+      recorder.current = null;
+      try {
+        if (currentRecorder?.state === "recording") currentRecorder.stop();
+      } catch {
+        // Ignore browser stop errors during unmount so track cleanup still runs.
+      } finally {
+        releaseStream(currentRecorder?.stream);
+        releaseStream();
+        onBusyRef.current?.(false);
+      }
     };
   }, []);
   useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
-  useEffect(() => { onBusy?.(phase === "recording" || phase === "transcribing"); }, [phase, onBusy]);
+  useEffect(() => { onBusy?.(phase === "requesting" || phase === "recording" || phase === "transcribing"); }, [phase, onBusy]);
 
   async function start() {
+    if (disabled || starting.current || phase === "requesting" || phase === "recording" || phase === "transcribing") return;
     setError(""); setNotice("");
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
       setError("Voice recording is not supported in this browser. Type your description instead.");
       return;
     }
+    const currentRequest = ++requestId.current;
+    starting.current = true;
+    setPhase("requesting");
     let stream: MediaStream;
-    try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
-    catch { setError("Microphone access was blocked. Allow it in your browser settings, or type your description."); return; }
-    const type = RECORDING_TYPES.find(candidate => MediaRecorder.isTypeSupported(candidate));
-    const next = new MediaRecorder(stream, type ? { mimeType: type } : undefined);
-    const chunks: Blob[] = [];
-    next.ondataavailable = event => { if (event.data.size) chunks.push(event.data); };
-    next.onstop = () => {
-      stream.getTracks().forEach(track => track.stop());
-      if (timer.current) clearInterval(timer.current);
-      if (alive.current) void finish(new Blob(chunks, { type: next.mimeType || type || "audio/webm" }));
-    };
-    recorder.current = next;
-    onRecording(null);
-    setPreview("");
-    setSeconds(0);
-    next.start(1000);
-    setPhase("recording");
-    let elapsed = 0;
-    timer.current = setInterval(() => {
-      elapsed += 1;
-      setSeconds(elapsed);
-      if (elapsed >= VOICE_NOTE_SECONDS && next.state === "recording") next.stop();
-    }, 1000);
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    } catch {
+      if (currentRequest === requestId.current) {
+        starting.current = false;
+        if (alive.current) {
+          setPhase(preview ? "ready" : "idle");
+          setError("Microphone access was blocked. Allow it in your browser settings, or type your description.");
+        }
+      }
+      return;
+    }
+
+    if (!alive.current || currentRequest !== requestId.current) {
+      releaseStream(stream);
+      if (currentRequest === requestId.current) starting.current = false;
+      return;
+    }
+
+    activeStream.current = stream;
+    try {
+      const type = RECORDING_TYPES.find(candidate => MediaRecorder.isTypeSupported(candidate));
+      const next = new MediaRecorder(stream, type ? { mimeType: type } : undefined);
+      const chunks: Blob[] = [];
+      next.ondataavailable = event => { if (event.data.size) chunks.push(event.data); };
+      next.onstop = () => {
+        releaseStream(stream);
+        stopTimer();
+        if (recorder.current === next) recorder.current = null;
+        if (alive.current) void finish(new Blob(chunks, { type: next.mimeType || type || "audio/webm" }));
+      };
+      next.start(1000);
+      recorder.current = next;
+      starting.current = false;
+      onRecording(null);
+      setPreview("");
+      setSeconds(0);
+      setPhase("recording");
+      let elapsed = 0;
+      stopTimer();
+      timer.current = setInterval(() => {
+        elapsed += 1;
+        setSeconds(elapsed);
+        if (elapsed >= VOICE_NOTE_SECONDS && next.state === "recording") next.stop();
+      }, 1000);
+    } catch {
+      stopTimer();
+      recorder.current = null;
+      releaseStream(stream);
+      if (currentRequest === requestId.current) starting.current = false;
+      if (alive.current) {
+        setPhase(preview ? "ready" : "idle");
+        setError("Could not start voice recording. Try again, or type your description.");
+      }
+    }
   }
 
   function stop() { if (recorder.current?.state === "recording") recorder.current.stop(); }
@@ -109,12 +177,13 @@ export default function VoiceNoteRecorder({ disabled = false, onRecording, onTra
     <div className="voice-note-controls">
       {phase === "recording"
         ? <button type="button" className="button voice-note-stop" onClick={stop}><span className="voice-note-dot" aria-hidden="true" />{tr("Stop recording")} · {clock}</button>
-        : <button type="button" className="button secondary voice-note-start" onClick={() => void start()} disabled={disabled || phase === "transcribing"}>
+        : <button type="button" className="button secondary voice-note-start" onClick={() => void start()} disabled={disabled || phase === "requesting" || phase === "transcribing"} aria-busy={phase === "requesting" || phase === "transcribing"}>
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></svg>
-          {tr(phase === "ready" ? "Record again" : "Record a voice note")}
+          {tr(phase === "requesting" ? "Requesting microphone…" : phase === "ready" ? "Record again" : "Record a voice note")}
         </button>}
       {phase === "ready" && <button type="button" className="text-link voice-note-remove" onClick={remove} disabled={disabled}>{tr("Remove voice note")}</button>}
     </div>
+    {phase === "requesting" && <p className="voice-note-status" role="status">{tr("Waiting for microphone permission…")}</p>}
     {phase === "recording" && <p className="voice-note-status" role="status">{tr("Recording… speak clearly in Bangla or English.")} {tr("Stops automatically after 2 minutes.")}</p>}
     {phase === "transcribing" && <p className="voice-note-status" role="status">{tr("Converting your voice to text…")}</p>}
     {preview && <audio className="voice-note-preview" controls src={preview} aria-label={tr("Your voice note")} />}
