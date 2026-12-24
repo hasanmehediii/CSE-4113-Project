@@ -18,6 +18,7 @@ let currentUserId = "worker-1";
 let signedIn = true;
 let inboxFailure = false;
 let readFailures = 0;
+let readHandler: ((id: string) => Promise<Response>) | null = null;
 let notificationStore: Record<string, NotificationItem[]> = {};
 const originalFetch = globalThis.fetch;
 
@@ -131,11 +132,12 @@ before(async () => {
     }
     const readMatch = path.match(/\/notifications\/([^/]+)\/read$/);
     if (readMatch && options?.method === "PATCH") {
+      const id = decodeURIComponent(readMatch[1]);
+      if (readHandler) return readHandler(id);
       if (readFailures > 0) {
         readFailures -= 1;
         return new Response(JSON.stringify({ detail: "Could not mark notification as read." }), { status: 503 });
       }
-      const id = decodeURIComponent(readMatch[1]);
       const list = notificationStore[currentUserId] ?? [];
       const item = list.find(entry => entry.id === id);
       if (!item) return new Response(JSON.stringify({ detail: "Not found" }), { status: 404 });
@@ -159,6 +161,7 @@ afterEach(async () => {
   currentUserId = "worker-1";
   inboxFailure = false;
   readFailures = 0;
+  readHandler = null;
   resetStore();
   changePreference("language", "en");
   changePreference("theme", "light");
@@ -311,5 +314,98 @@ test("failed inbox load shows empty fallback and retry recovers", async () => {
   });
   assert.equal(document.querySelector('[role="alert"]'), null);
   assert.equal(document.querySelectorAll(".notification-card").length, 20);
+});
+
+test("quick clicks keep per-item pending state, retry feedback, and unread counts in sync", async () => {
+  resetStore();
+  const requests: string[] = [];
+  const pending = new Map<string, { resolve: (res: Response) => void }[]>();
+  const enqueue = (id: string) => new Promise<Response>(resolve => {
+    const queue = pending.get(id) ?? [];
+    queue.push({ resolve });
+    pending.set(id, queue);
+  });
+  readHandler = (id: string) => {
+    requests.push(id);
+    return enqueue(id);
+  };
+
+  await mount(NotificationsInbox);
+  const cards = () => [...document.querySelectorAll<HTMLElement>(".notification-card")];
+  const cardBtn = (index: number) => cards()[index].querySelector<HTMLButtonElement>(".notification-actions button")!;
+  const unreadStat = () => document.querySelector(".civic-stats strong")!.textContent;
+  const navBadge = () => document.querySelector(".nav-badge")?.textContent;
+
+  // Click n-1 (twice quickly) and n-2 before either PATCH resolves.
+  await act(async () => {
+    cardBtn(0).click();
+    cardBtn(0).click();
+    cardBtn(1).click();
+    await new Promise(resolve => setTimeout(resolve, 20));
+  });
+
+  // Both rows remain disabled/pending, and duplicate click on n-1 did not send a second PATCH.
+  assert.equal(cardBtn(0).disabled, true);
+  assert.equal(cardBtn(0).textContent, "Marking…");
+  assert.equal(cardBtn(1).disabled, true);
+  assert.equal(cardBtn(1).textContent, "Marking…");
+  assert.equal(requests.filter(id => id === "n-1").length, 1);
+
+  // Fail n-1 while n-2 is still pending.
+  await act(async () => {
+    pending.get("n-1")!.shift()!.resolve(
+      new Response(JSON.stringify({ detail: "Could not mark notification as read." }), { status: 503 }),
+    );
+    await new Promise(resolve => setTimeout(resolve, 40));
+  });
+
+  // Error and Retry stay attached to n-1; n-2 remains pending; unread counts stay at 4.
+  const firstAlert = cards()[0].querySelector('[role="alert"]');
+  assert.ok(firstAlert && firstAlert.textContent!.includes("Could not mark notification as read."));
+  assert.equal(cards()[1].querySelector('[role="alert"]'), null);
+  assert.equal(cardBtn(1).disabled, true);
+  assert.equal(cardBtn(1).textContent, "Marking…");
+  assert.equal(unreadStat(), "4");
+  assert.equal(navBadge(), "4");
+
+  // Resolve n-2 successfully; n-1's Retry must remain visible.
+  await act(async () => {
+    const item = notificationStore["worker-1"].find(entry => entry.id === "n-2")!;
+    item.read_at = 1792059000;
+    pending.get("n-2")!.shift()!.resolve(
+      new Response(JSON.stringify(item), { status: 200, headers: { "Content-Type": "application/json" } }),
+    );
+    await new Promise(resolve => setTimeout(resolve, 50));
+  });
+
+  assert.equal(cards()[1].querySelector(".civic-badge")!.textContent, "Read");
+  assert.equal(unreadStat(), "3");
+  assert.equal(navBadge(), "3");
+  assert.ok(cards()[0].querySelector('[role="alert"] button'));
+
+  // Toggle Bangla and verify error message and Retry button translate.
+  await toggleLanguage();
+  assert.ok(cards()[0].querySelector('[role="alert"]')!.textContent!.includes("বিজ্ঞপ্তিটি পঠিত হিসেবে চিহ্নিত করা যায়নি।"));
+  assert.equal(cards()[0].querySelector('[role="alert"] button')!.textContent, "আবার চেষ্টা করুন");
+  assert.equal(unreadStat(), "৩");
+  assert.equal(navBadge(), "৩");
+
+  // Retry n-1 and succeed; alert clears and both counts sync to 2 (২).
+  await act(async () => {
+    cards()[0].querySelector<HTMLButtonElement>('[role="alert"] button')!.click();
+    await new Promise(resolve => setTimeout(resolve, 20));
+  });
+  await act(async () => {
+    const item = notificationStore["worker-1"].find(entry => entry.id === "n-1")!;
+    item.read_at = 1792059001;
+    pending.get("n-1")!.shift()!.resolve(
+      new Response(JSON.stringify(item), { status: 200, headers: { "Content-Type": "application/json" } }),
+    );
+    await new Promise(resolve => setTimeout(resolve, 50));
+  });
+
+  assert.equal(cards()[0].querySelector('[role="alert"]'), null);
+  assert.equal(unreadStat(), "২");
+  assert.equal(navBadge(), "২");
 });
 

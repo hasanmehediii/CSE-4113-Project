@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useCivicLocale } from "@/hooks/useCivicLocale";
 import { mutate } from "@/lib/api-client";
 import { message, useResource } from "@/lib/civic";
@@ -25,9 +25,15 @@ function InboxContent() {
   const { tr, date, number } = useCivicLocale();
   const { setUnreadNotifications } = useApp();
   const [page, setPage] = useState(0);
-  const [busyId, setBusyId] = useState<string | null>(null);
-  const [readError, setReadError] = useState("");
-  const [failedReadId, setFailedReadId] = useState<string | null>(null);
+  const [busyIds, setBusyIds] = useState<string[]>([]);
+  const [readErrors, setReadErrors] = useState<Record<string, string>>({});
+  const inFlightRef = useRef<Set<string>>(new Set());
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => { mountedRef.current = false; };
+  }, []);
 
   const inbox = useResource<NotificationPage>(`/notifications?limit=${PAGE_SIZE}&offset=${page * PAGE_SIZE}`);
   const items = Array.isArray(inbox.data?.items) ? inbox.data.items : [];
@@ -41,17 +47,28 @@ function InboxContent() {
   }, [inbox.data, setUnreadNotifications]);
 
   async function markRead(id: string) {
-    setBusyId(id);
-    setReadError("");
-    setFailedReadId(null);
+    if (inFlightRef.current.has(id)) return;
+    inFlightRef.current.add(id);
+    setBusyIds(current => current.includes(id) ? current : [...current, id]);
+    setReadErrors(current => {
+      if (!(id in current)) return current;
+      const next = { ...current };
+      delete next[id];
+      return next;
+    });
     try {
       await mutate<NotificationItem>(`/notifications/${encodeURIComponent(id)}/read`, undefined, "PATCH");
       await inbox.reload();
     } catch (error) {
-      setReadError(message(error) || "Could not mark notification as read.");
-      setFailedReadId(id);
+      if (mountedRef.current) {
+        const text = message(error) || "Could not mark notification as read.";
+        setReadErrors(current => ({ ...current, [id]: text }));
+      }
     } finally {
-      setBusyId(null);
+      inFlightRef.current.delete(id);
+      if (mountedRef.current) {
+        setBusyIds(current => current.filter(entry => entry !== id));
+      }
     }
   }
 
@@ -74,13 +91,6 @@ function InboxContent() {
       </div>
     </div>
 
-    {readError && <p role="alert" className="alert error">
-      {tr(readError)}{" "}
-      {failedReadId && <button type="button" disabled={busyId === failedReadId} onClick={() => void markRead(failedReadId)}>
-        {tr("Retry")}
-      </button>}
-    </p>}
-
     <Feedback
       loading={inbox.loading}
       error={inbox.error}
@@ -92,6 +102,8 @@ function InboxContent() {
     <div className="notifications-list">
       {items.map(item => {
         const unread = item.read_at === null;
+        const isBusy = busyIds.includes(item.id);
+        const itemError = readErrors[item.id];
         return <article key={item.id} className={`civic-card notification-card${unread ? " unread" : ""}`}>
           <div className="civic-card-meta">
             <span className={`civic-badge ${unread ? "assigned" : "unknown"}`}>
@@ -100,6 +112,12 @@ function InboxContent() {
             <time dateTime={new Date(item.created_at * 1000).toISOString()}>{date(item.created_at)}</time>
           </div>
           <p className="notification-message">{tr(notificationMessageKey(item.event_kind))}</p>
+          {unread && itemError && <p role="alert" className="alert error">
+            {tr(itemError)}{" "}
+            <button type="button" disabled={isBusy} onClick={() => void markRead(item.id)}>
+              {tr("Retry")}
+            </button>
+          </p>}
           <div className="notification-actions">
             <Link className="button secondary" href={`/complaints/${encodeURIComponent(item.complaint_id)}`}>
               {tr("View report")}
@@ -107,10 +125,10 @@ function InboxContent() {
             {unread && <button
               type="button"
               className="button"
-              disabled={busyId === item.id}
+              disabled={isBusy}
               onClick={() => void markRead(item.id)}
             >
-              {tr(busyId === item.id ? "Marking…" : "Mark as read")}
+              {tr(isBusy ? "Marking…" : "Mark as read")}
             </button>}
           </div>
         </article>;
