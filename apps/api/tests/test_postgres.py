@@ -8,7 +8,7 @@ import os
 import subprocess
 import sys
 import uuid
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, wait
 from pathlib import Path
 from threading import Barrier
 
@@ -271,35 +271,65 @@ def test_real_mongo_projection_and_replay(databases):
 def test_reassignment_releases_active_unique_index_and_preserves_history(databases):
     factory, _ = databases
     with factory() as db:
-        author = User(name="Reassign author", email="reassign-author@example.com", email_verified=True)
-        mayor = User(name="Reassign mayor", email="reassign-mayor@example.com", role="admin", email_verified=True)
-        workers = [User(name=f"Reassign worker {i}", email=f"reassign-worker-{i}@example.com",
-                        role="worker", email_verified=True) for i in range(2)]
+        author = User(
+            name="Reassign author", email="reassign-author@example.com", email_verified=True
+        )
+        mayor = User(
+            name="Reassign mayor",
+            email="reassign-mayor@example.com",
+            role="admin",
+            email_verified=True,
+        )
+        workers = [
+            User(
+                name=f"Reassign worker {i}",
+                email=f"reassign-worker-{i}@example.com",
+                role="worker",
+                email_verified=True,
+            )
+            for i in range(2)
+        ]
         db.add_all([author, mayor, *workers])
         db.flush()
         for worker in workers:
-            db.add(WorkerApplication(user_id=worker.id, status="approved", nid_digest=uuid.uuid4().hex))
-        row = service.create_complaint(db, author, ComplaintInput(
-            title="Assignment recovery integration", description="A blocked drainage complaint.",
-            separate_incident=True,
-            address="Dhanmondi Road 12", latitude=23.751, longitude=90.375,
-            category_code="road_flooding",
-        ))
+            db.add(
+                WorkerApplication(user_id=worker.id, status="approved", nid_digest=uuid.uuid4().hex)
+            )
+        row = service.create_complaint(
+            db,
+            author,
+            ComplaintInput(
+                title="Assignment recovery integration",
+                description="A blocked drainage complaint.",
+                separate_incident=True,
+                address="Dhanmondi Road 12",
+                latitude=23.751,
+                longitude=90.375,
+                category_code="road_flooding",
+            ),
+        )
         service.assign(db, mayor, row.id, workers[0].id)
         db.commit()
         service.assign(db, mayor, row.id, workers[1].id, reassign=True)
         db.commit()
         rows = db.scalars(select(Assignment).where(Assignment.complaint_id == row.id)).all()
         assert {(assignment.worker_id, assignment.status) for assignment in rows} == {
-            (workers[0].id, "cancelled"), (workers[1].id, "active")
+            (workers[0].id, "cancelled"),
+            (workers[1].id, "active"),
         }
 
 
 def test_simultaneous_first_reports_create_one_incident(databases):
     factory, _ = databases
     with factory() as db:
-        reporters = [User(name=f"Concurrent witness {index}", email=f"incident-witness-{index}@example.com",
-                          email_verified=True) for index in range(2)]
+        reporters = [
+            User(
+                name=f"Concurrent witness {index}",
+                email=f"incident-witness-{index}@example.com",
+                email_verified=True,
+            )
+            for index in range(2)
+        ]
         db.add_all(reporters)
         db.commit()
         ids = [user.id for user in reporters]
@@ -309,11 +339,18 @@ def test_simultaneous_first_reports_create_one_incident(databases):
         with factory() as db:
             user = db.get(User, user_id)
             ready.wait(timeout=10)
-            row = service.create_complaint(db, user, ComplaintInput(
-                title="Simultaneous blockage report", description="Two citizens saw the same blocked drain.",
-                address="Concurrent incident junction", latitude=23.86, longitude=90.42,
-                category_code="blocked_drain",
-            ))
+            row = service.create_complaint(
+                db,
+                user,
+                ComplaintInput(
+                    title="Simultaneous blockage report",
+                    description="Two citizens saw the same blocked drain.",
+                    address="Concurrent incident junction",
+                    latitude=23.86,
+                    longitude=90.42,
+                    category_code="blocked_drain",
+                ),
+            )
             db.commit()
             return row.id, row.incident_id or row.id
 
@@ -328,13 +365,23 @@ def test_simultaneous_first_reports_create_one_incident(databases):
 
 def test_snapshot_roundtrip_and_upgrade_keep_legacy_reports_and_photos(databases):
     _, snapshot_url = databases
-    env = {**os.environ, "DATABASE_URL": make_url(snapshot_url).set(
-        drivername="postgresql+psycopg"
-    ).render_as_string(hide_password=False)}
+    env = {
+        **os.environ,
+        "DATABASE_URL": make_url(snapshot_url)
+        .set(drivername="postgresql+psycopg")
+        .render_as_string(hide_password=False),
+    }
 
     def migrate(target):
-        result = subprocess.run([sys.executable, "-m", "alembic", *target], env=env,
-                                cwd=API_ROOT, capture_output=True, text=True, timeout=60, check=False)
+        result = subprocess.run(
+            [sys.executable, "-m", "alembic", *target],
+            env=env,
+            cwd=API_ROOT,
+            capture_output=True,
+            text=True,
+            timeout=60,
+            check=False,
+        )
         assert result.returncode == 0, result.stderr
 
     # A fresh snapshot already has the incident column and must not apply it twice.
@@ -342,32 +389,52 @@ def test_snapshot_roundtrip_and_upgrade_keep_legacy_reports_and_photos(databases
     migrate(["downgrade", "20261020_04"])
     author, report, image = (str(uuid.uuid4()) for _ in range(3))
     with psycopg.connect(snapshot_url) as db:
-        db.execute("INSERT INTO users (id, email, name, email_verified, is_active, role, created_at) "
-                   "VALUES (%s, %s, 'Legacy resident', TRUE, TRUE, 'citizen', 1)",
-                   (author, f"legacy-{author}@example.com"))
-        db.execute("INSERT INTO complaints (id, author_id, category_code, kind, title, description, "
-                   "address, latitude, longitude, condition, status, created_at, updated_at) VALUES "
-                   "(%s, %s, 'road_flooding', 'complaint', 'Legacy report', 'Original preserved evidence', "
-                   "'Original location', 23.75, 90.37, 'bad', 'open', 1, 1)", (report, author))
-        db.execute("INSERT INTO complaint_images (id, complaint_id, url) VALUES (%s, %s, %s)",
-                   (image, report, "https://example.com/legacy.jpg"))
+        db.execute(
+            "INSERT INTO users (id, email, name, email_verified, is_active, role, created_at) "
+            "VALUES (%s, %s, 'Legacy resident', TRUE, TRUE, 'citizen', 1)",
+            (author, f"legacy-{author}@example.com"),
+        )
+        db.execute(
+            "INSERT INTO complaints (id, author_id, category_code, kind, title, description, "
+            "address, latitude, longitude, condition, status, created_at, updated_at) VALUES "
+            "(%s, %s, 'road_flooding', 'complaint', 'Legacy report', 'Original preserved evidence', "
+            "'Original location', 23.75, 90.37, 'bad', 'open', 1, 1)",
+            (report, author),
+        )
+        db.execute(
+            "INSERT INTO complaint_images (id, complaint_id, url) VALUES (%s, %s, %s)",
+            (image, report, "https://example.com/legacy.jpg"),
+        )
     migrate(["upgrade", "head"])
     with psycopg.connect(snapshot_url) as db:
-        assert db.execute("SELECT incident_id, description FROM complaints WHERE id=%s", (report,)).fetchone() == (
-            None, "Original preserved evidence"
+        assert db.execute(
+            "SELECT incident_id, description FROM complaints WHERE id=%s", (report,)
+        ).fetchone() == (None, "Original preserved evidence")
+        assert (
+            db.execute("SELECT url FROM complaint_images WHERE id=%s", (image,)).fetchone()[0]
+            == "https://example.com/legacy.jpg"
         )
-        assert db.execute("SELECT url FROM complaint_images WHERE id=%s", (image,)).fetchone()[0] == "https://example.com/legacy.jpg"
 
 
 def test_current_completion_migration_repairs_legacy_active_work_and_ambiguous_history(databases):
     _, snapshot_url = databases
-    env = {**os.environ, "DATABASE_URL": make_url(snapshot_url).set(
-        drivername="postgresql+psycopg"
-    ).render_as_string(hide_password=False)}
+    env = {
+        **os.environ,
+        "DATABASE_URL": make_url(snapshot_url)
+        .set(drivername="postgresql+psycopg")
+        .render_as_string(hide_password=False),
+    }
 
     def migrate(*target):
-        result = subprocess.run([sys.executable, "-m", "alembic", *target], env=env,
-                                cwd=API_ROOT, capture_output=True, text=True, timeout=60, check=False)
+        result = subprocess.run(
+            [sys.executable, "-m", "alembic", *target],
+            env=env,
+            cwd=API_ROOT,
+            capture_output=True,
+            text=True,
+            timeout=60,
+            check=False,
+        )
         assert result.returncode == 0, result.stderr
 
     migrate("downgrade", "20261031_05")
@@ -375,55 +442,107 @@ def test_current_completion_migration_repairs_legacy_active_work_and_ambiguous_h
     groups = {}
     with psycopg.connect(snapshot_url) as db:
         for user_id in (author, worker, voter):
-            db.execute("INSERT INTO users (id,email,name,email_verified,is_active,role,created_at) "
-                       "VALUES (%s,%s,'Migration fixture',TRUE,TRUE,%s,1)",
-                       (user_id, f"{user_id}@migration.example.com", "worker" if user_id == worker else "citizen"))
+            db.execute(
+                "INSERT INTO users (id,email,name,email_verified,is_active,role,created_at) "
+                "VALUES (%s,%s,'Migration fixture',TRUE,TRUE,%s,1)",
+                (
+                    user_id,
+                    f"{user_id}@migration.example.com",
+                    "worker" if user_id == worker else "citizen",
+                ),
+            )
         for scenario in ("active", "newest", "tied", "false"):
             report, child = (str(uuid.uuid4()) for _ in range(2))
-            status = "false" if scenario == "false" else "resolved" if scenario == "active" else "awaiting_confirmation"
+            status = (
+                "false"
+                if scenario == "false"
+                else "resolved"
+                if scenario == "active"
+                else "awaiting_confirmation"
+            )
             for report_id, parent in ((report, None), (child, report)):
-                db.execute("INSERT INTO complaints (id,author_id,incident_id,category_code,kind,title,description,"
-                           "address,latitude,longitude,condition,status,created_at,updated_at) VALUES "
-                           "(%s,%s,%s,'road_flooding','complaint','Legacy completion','Preserved legacy evidence',"
-                           "'Dhaka',23.75,90.37,'bad',%s,1,1)", (report_id, author, parent, status))
+                db.execute(
+                    "INSERT INTO complaints (id,author_id,incident_id,category_code,kind,title,description,"
+                    "address,latitude,longitude,condition,status,created_at,updated_at) VALUES "
+                    "(%s,%s,%s,'road_flooding','complaint','Legacy completion','Preserved legacy evidence',"
+                    "'Dhaka',23.75,90.37,'bad',%s,1,1)",
+                    (report_id, author, parent, status),
+                )
             completions = []
             for index in range(2 if scenario in ("newest", "tied") else 1):
                 assignment, resolution = (str(uuid.uuid4()) for _ in range(2))
                 timestamp = 1 + index if scenario == "newest" else 1
-                db.execute("INSERT INTO assignments (id,complaint_id,worker_id,source,status,created_at,completed_at) "
-                           "VALUES (%s,%s,%s,'admin','completed',%s,%s)", (assignment, report, worker, timestamp, timestamp))
-                db.execute("INSERT INTO resolutions (id,assignment_id,complaint_id,worker_id,comment,status,created_at) "
-                           "VALUES (%s,%s,%s,%s,'Original completion','pending',%s)",
-                           (resolution, assignment, report, worker, timestamp))
-                db.execute("INSERT INTO resolution_votes (resolution_id,user_id,value,created_at) VALUES (%s,%s,1,1)",
-                           (resolution, voter))
+                db.execute(
+                    "INSERT INTO assignments (id,complaint_id,worker_id,source,status,created_at,completed_at) "
+                    "VALUES (%s,%s,%s,'admin','completed',%s,%s)",
+                    (assignment, report, worker, timestamp, timestamp),
+                )
+                db.execute(
+                    "INSERT INTO resolutions (id,assignment_id,complaint_id,worker_id,comment,status,created_at) "
+                    "VALUES (%s,%s,%s,%s,'Original completion','pending',%s)",
+                    (resolution, assignment, report, worker, timestamp),
+                )
+                db.execute(
+                    "INSERT INTO resolution_votes (resolution_id,user_id,value,created_at) VALUES (%s,%s,1,1)",
+                    (resolution, voter),
+                )
                 completions.append(resolution)
             if scenario == "active":
-                db.execute("INSERT INTO assignments (id,complaint_id,worker_id,source,status,created_at) "
-                           "VALUES (%s,%s,%s,'admin','active',2)", (str(uuid.uuid4()), report, worker))
+                db.execute(
+                    "INSERT INTO assignments (id,complaint_id,worker_id,source,status,created_at) "
+                    "VALUES (%s,%s,%s,'admin','active',2)",
+                    (str(uuid.uuid4()), report, worker),
+                )
             groups[scenario] = report, child, completions
     migrate("upgrade", "head")
     with psycopg.connect(snapshot_url) as db:
         for scenario, (report, child, completions) in groups.items():
-            expected = {"active": "assigned", "newest": "awaiting_confirmation", "tied": "open", "false": "false"}[scenario]
-            assert db.execute("SELECT status FROM complaints WHERE id IN (%s,%s)", (report, child)).fetchall() == [(expected,), (expected,)]
-            rows = dict(db.execute("SELECT id,superseded_at FROM resolutions WHERE complaint_id=%s", (report,)))
+            expected = {
+                "active": "assigned",
+                "newest": "awaiting_confirmation",
+                "tied": "open",
+                "false": "false",
+            }[scenario]
+            assert db.execute(
+                "SELECT status FROM complaints WHERE id IN (%s,%s)", (report, child)
+            ).fetchall() == [(expected,), (expected,)]
+            rows = dict(
+                db.execute(
+                    "SELECT id,superseded_at FROM resolutions WHERE complaint_id=%s", (report,)
+                )
+            )
             assert len(rows) == len(completions)
-            assert db.execute("SELECT count(*) FROM resolution_votes WHERE resolution_id = ANY(%s)", (completions,)).fetchone()[0] == len(completions)
+            assert db.execute(
+                "SELECT count(*) FROM resolution_votes WHERE resolution_id = ANY(%s)",
+                (completions,),
+            ).fetchone()[0] == len(completions)
             if scenario in ("active", "tied"):
                 assert all(value is not None for value in rows.values())
             elif scenario == "newest":
                 assert rows[completions[0]] is not None and rows[completions[1]] is None
             else:
                 assert rows[completions[0]] is None
-        assert db.execute("SELECT count(*) FROM assignments WHERE complaint_id=%s AND status='active'", (groups["active"][0],)).fetchone()[0] == 1
-        assert db.execute("SELECT indexname FROM pg_indexes WHERE indexname='uq_resolution_current'").fetchone()
+        assert (
+            db.execute(
+                "SELECT count(*) FROM assignments WHERE complaint_id=%s AND status='active'",
+                (groups["active"][0],),
+            ).fetchone()[0]
+            == 1
+        )
+        assert db.execute(
+            "SELECT indexname FROM pg_indexes WHERE indexname='uq_resolution_current'"
+        ).fetchone()
     engine = create_engine(env["DATABASE_URL"])
     try:
         with sessionmaker(engine, expire_on_commit=False)() as db:
-            repaired = service.resolve(db, db.get(User, worker), groups["active"][0], ResolutionInput(
-                comment="Replacement finishes the job which the stale vote previously blocked"
-            ))
+            repaired = service.resolve(
+                db,
+                db.get(User, worker),
+                groups["active"][0],
+                ResolutionInput(
+                    comment="Replacement finishes the job which the stale vote previously blocked"
+                ),
+            )
             db.commit()
             assert repaired["superseded"] is False
             assert db.get(Complaint, groups["active"][0]).status == "awaiting_confirmation"
@@ -437,31 +556,71 @@ def test_notifications_deduplication_persistence_and_rollback(databases):
     with factory() as db:
         citizen1 = User(name="Notif PG c1", email="notif-pg-c1@example.com", email_verified=True)
         citizen2 = User(name="Notif PG c2", email="notif-pg-c2@example.com", email_verified=True)
-        mayor = User(name="Notif PG mayor", email="notif-pg-mayor@example.com", role="admin", email_verified=True)
-        worker_a = User(name="Notif PG wa", email="notif-pg-wa@example.com", role="worker", email_verified=True)
-        worker_b = User(name="Notif PG wb", email="notif-pg-wb@example.com", role="worker", email_verified=True)
+        mayor = User(
+            name="Notif PG mayor",
+            email="notif-pg-mayor@example.com",
+            role="admin",
+            email_verified=True,
+        )
+        worker_a = User(
+            name="Notif PG wa", email="notif-pg-wa@example.com", role="worker", email_verified=True
+        )
+        worker_b = User(
+            name="Notif PG wb", email="notif-pg-wb@example.com", role="worker", email_verified=True
+        )
         db.add_all([citizen1, citizen2, mayor, worker_a, worker_b])
         db.flush()
         for worker in (worker_a, worker_b):
-            db.add(WorkerApplication(user_id=worker.id, status="approved", nid_digest=uuid.uuid4().hex))
-        root = service.create_complaint(db, citizen1, ComplaintInput(
-            title="PG notification drain", description="Standing water in the lane.",
-            separate_incident=True, address="Dhanmondi 12", latitude=23.751, longitude=90.375,
-            category_code="blocked_drain",
-        ))
-        service.create_complaint(db, citizen1, ComplaintInput(
-            title="PG duplicate citizen report", description="Same citizen reporting again.",
-            incident_id=root.id, address="Dhanmondi 12", latitude=23.751, longitude=90.375,
-            category_code="blocked_drain",
-        ))
-        service.create_complaint(db, citizen2, ComplaintInput(
-            title="PG witness report", description="Another citizen confirms blockage.",
-            incident_id=root.id, address="Dhanmondi 12", latitude=23.751, longitude=90.375,
-            category_code="blocked_drain",
-        ))
+            db.add(
+                WorkerApplication(user_id=worker.id, status="approved", nid_digest=uuid.uuid4().hex)
+            )
+        root = service.create_complaint(
+            db,
+            citizen1,
+            ComplaintInput(
+                title="PG notification drain",
+                description="Standing water in the lane.",
+                separate_incident=True,
+                address="Dhanmondi 12",
+                latitude=23.751,
+                longitude=90.375,
+                category_code="blocked_drain",
+            ),
+        )
+        service.create_complaint(
+            db,
+            citizen1,
+            ComplaintInput(
+                title="PG duplicate citizen report",
+                description="Same citizen reporting again.",
+                incident_id=root.id,
+                address="Dhanmondi 12",
+                latitude=23.751,
+                longitude=90.375,
+                category_code="blocked_drain",
+            ),
+        )
+        service.create_complaint(
+            db,
+            citizen2,
+            ComplaintInput(
+                title="PG witness report",
+                description="Another citizen confirms blockage.",
+                incident_id=root.id,
+                address="Dhanmondi 12",
+                latitude=23.751,
+                longitude=90.375,
+                category_code="blocked_drain",
+            ),
+        )
         db.commit()
         root_id, c1_id, c2_id, m_id, wa_id, wb_id = (
-            root.id, citizen1.id, citizen2.id, mayor.id, worker_a.id, worker_b.id
+            root.id,
+            citizen1.id,
+            citizen2.id,
+            mayor.id,
+            worker_a.id,
+            worker_b.id,
         )
 
     # Rolled-back assignment must persist zero notifications.
@@ -469,15 +628,20 @@ def test_notifications_deduplication_persistence_and_rollback(databases):
         service.assign(db, db.get(User, m_id), root_id, wa_id)
         db.rollback()
     with factory() as db:
-        assert db.scalars(select(Notification).where(Notification.complaint_id == root_id)).all() == []
+        assert (
+            db.scalars(select(Notification).where(Notification.complaint_id == root_id)).all() == []
+        )
 
     # Committed assignment -> reassignment -> completion.
     with factory() as db:
         first_assign = service.assign(db, db.get(User, m_id), root_id, wa_id)
         # Retrying the same source_key must deduplicate cleanly.
-        assert service.notify(
-            db, wa_id, root_id, "assigned", f"assignment:{first_assign['id']}:assigned:{wa_id}"
-        ) is None
+        assert (
+            service.notify(
+                db, wa_id, root_id, "assigned", f"assignment:{first_assign['id']}:assigned:{wa_id}"
+            )
+            is None
+        )
         db.commit()
 
     with factory() as db:
@@ -485,9 +649,12 @@ def test_notifications_deduplication_persistence_and_rollback(databases):
         db.commit()
 
     with factory() as db:
-        service.resolve(db, db.get(User, wb_id), root_id, ResolutionInput(
-            comment="Cleared the blockage on site."
-        ))
+        service.resolve(
+            db,
+            db.get(User, wb_id),
+            root_id,
+            ResolutionInput(comment="Cleared the blockage on site."),
+        )
         db.commit()
 
     # Verify exact persisted recipients, kinds, and read_at persistence across sessions.
@@ -506,14 +673,18 @@ def test_notifications_deduplication_persistence_and_rollback(databases):
             c2_id: ["completion_submitted"],
         }
         c1_row = db.scalar(
-            select(Notification).where(Notification.user_id == c1_id, Notification.complaint_id == root_id)
+            select(Notification).where(
+                Notification.user_id == c1_id, Notification.complaint_id == root_id
+            )
         )
         c1_row.read_at = 1765600000
         db.commit()
 
     with factory() as db:
         persisted = db.scalar(
-            select(Notification).where(Notification.user_id == c1_id, Notification.complaint_id == root_id)
+            select(Notification).where(
+                Notification.user_id == c1_id, Notification.complaint_id == root_id
+            )
         )
         assert persisted.read_at == 1765600000
 
@@ -523,7 +694,9 @@ def test_worker_availability_persists_without_location_and_survives_restarts(dat
 
     factory, _ = databases
     with factory() as db:
-        worker = User(name="PG Avail Worker", email="pg-avail@example.com", role="worker", email_verified=True)
+        worker = User(
+            name="PG Avail Worker", email="pg-avail@example.com", role="worker", email_verified=True
+        )
         db.add(worker)
         db.flush()
         db.add(WorkerApplication(user_id=worker.id, status="approved", nid_digest=uuid.uuid4().hex))
@@ -546,3 +719,173 @@ def test_worker_availability_persists_without_location_and_survives_restarts(dat
         row = db.get(WorkerAvailability, wid)
         assert row.is_available is True
         assert row.unavailable_since is None
+
+
+def test_concurrent_first_time_worker_availability_writes_and_alert(databases):
+    from datetime import UTC, datetime
+    from zoneinfo import ZoneInfo
+
+    from app.api.v1.community import availability as availability_endpoint
+    from app.api.v1.community import location as location_endpoint
+    from app.schemas.civic import AvailabilityInput, WorkerLocationInput
+    from app.services import worker_availability_service as avail_service
+    from app.services.worker_availability_service import (
+        evaluate_unavailable_alert,
+        record_availability,
+    )
+
+    dhaka = ZoneInfo("Asia/Dhaka")
+
+    def dhaka_ts(hour: int, minute: int = 0) -> int:
+        return int(datetime(2026, 12, 16, hour, minute, tzinfo=dhaka).astimezone(UTC).timestamp())
+
+    factory, _ = databases
+    with factory() as db:
+        # Ensure only this test's approved worker is active in the roster for alert evaluation.
+        for existing in db.scalars(
+            select(WorkerApplication).where(WorkerApplication.status == "approved")
+        ):
+            existing.status = "rejected"
+        citizen = User(
+            name="PG Concurrent Avail Citizen",
+            email="pg-concurrent-avail-cit@example.com",
+            email_verified=True,
+        )
+        worker = User(
+            name="PG Concurrent Avail Worker",
+            email="pg-concurrent-avail-worker@example.com",
+            role="worker",
+            email_verified=True,
+        )
+        db.add_all([citizen, worker])
+        db.flush()
+        db.add(WorkerApplication(user_id=worker.id, status="approved", nid_digest=uuid.uuid4().hex))
+        t_first = dhaka_ts(8, 15)
+        t_second = dhaka_ts(8, 20)
+        for idx in range(3):
+            db.add(
+                Complaint(
+                    author_id=citizen.id,
+                    category_code="blocked_drain",
+                    kind="complaint",
+                    title=f"Concurrent avail backlog {idx}",
+                    description="Standing water blocking pedestrians.",
+                    address="Dhanmondi 12",
+                    latitude=23.751,
+                    longitude=90.375,
+                    status="open",
+                    created_at=dhaka_ts(9, 0),
+                    updated_at=dhaka_ts(9, 0),
+                )
+            )
+        db.commit()
+        wid = worker.id
+
+    # Two transactions overlap on the worker's first availability row. The second starts while
+    # the first is still uncommitted, so neither can see an existing row to lock. A check-then-
+    # insert fails here every time with a duplicate key; the upsert waits and then updates.
+    def second_write() -> tuple[bool, int | None]:
+        with factory() as db:
+            row = record_availability(db, wid, False, at=t_second)
+            db.commit()
+            return row.is_available, row.unavailable_since
+
+    with ThreadPoolExecutor(max_workers=1) as pool, factory() as first:
+        record_availability(first, wid, False, at=t_first)
+        first.flush()
+        pending = pool.submit(second_write)
+        finished, _ = wait([pending], timeout=1)
+        assert not finished, "the second write must wait for the first transaction"
+        first.commit()
+        # The repeated opt-out keeps the first recorded transition time.
+        assert pending.result(timeout=15) == (False, t_first)
+
+    with factory() as db:
+        rows = db.scalars(select(WorkerAvailability).where(WorkerAvailability.user_id == wid)).all()
+        assert len(rows) == 1
+        persisted = rows[0]
+        assert persisted.is_available is False
+        assert persisted.unavailable_since == t_first
+        recorded_since = persisted.unavailable_since
+
+        # Subsequent repeated opt-out preserves the recorded unavailable_since timestamp.
+        record_availability(db, wid, False, at=dhaka_ts(8, 30))
+        db.commit()
+        assert db.get(WorkerAvailability, wid).unavailable_since == recorded_since
+
+        # Mayor's zero-coverage alert uses the recorded transition time (60 min after recorded_since).
+        alert = evaluate_unavailable_alert(db, at=recorded_since + 60 * 60)
+        assert alert["alert_active"] is True
+        assert alert["reason"] == "alert_active"
+        assert [
+            (w["user_id"], w["unavailable_since"], w["counted_minutes"]) for w in alert["workers"]
+        ] == [(wid, recorded_since, 60)]
+
+    # Exercise the real API update handlers (PUT /workers/location + PATCH /workers/availability)
+    # concurrently on a fresh worker with no prior availability row.
+    with factory() as db:
+        worker2 = User(
+            name="PG Concurrent API Worker",
+            email="pg-concurrent-api-worker@example.com",
+            role="worker",
+            email_verified=True,
+        )
+        db.add(worker2)
+        db.flush()
+        db.add(
+            WorkerApplication(user_id=worker2.id, status="approved", nid_digest=uuid.uuid4().hex)
+        )
+        db.commit()
+        w2_id = worker2.id
+
+    api_ready = Barrier(2)
+
+    def call_location() -> dict:
+        with factory() as db:
+            user = db.get(User, w2_id)
+            api_ready.wait(timeout=10)
+            res = location_endpoint(
+                WorkerLocationInput(latitude=23.751, longitude=90.375, available=False),
+                user,
+                db,
+            )
+            db.commit()
+            return res
+
+    def call_availability() -> dict:
+        with factory() as db:
+            user = db.get(User, w2_id)
+            api_ready.wait(timeout=10)
+            res = availability_endpoint(AvailabilityInput(available=False), user, db)
+            db.commit()
+            return res
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        f_loc = pool.submit(call_location)
+        f_avail = pool.submit(call_availability)
+        assert f_loc.result(timeout=15)["message"] == "Location updated"
+        assert f_avail.result(timeout=15) == {"available": False}
+
+    # Transitioning back to available clears unavailable_since; opting out again sets a new time.
+    with factory() as db:
+        rows = db.scalars(
+            select(WorkerAvailability).where(WorkerAvailability.user_id == w2_id)
+        ).all()
+        assert len(rows) == 1
+        assert rows[0].is_available is False
+        assert rows[0].unavailable_since is not None
+
+        user = db.get(User, w2_id)
+        assert availability_endpoint(AvailabilityInput(available=True), user, db) == {
+            "available": True
+        }
+        db.commit()
+        refreshed = db.get(WorkerAvailability, w2_id)
+        assert refreshed.is_available is True
+        assert refreshed.unavailable_since is None
+
+        # Opting out again records a new unavailable_since used by the alert.
+        re_opt_out = dhaka_ts(10, 0)
+        avail_service.record_availability(db, w2_id, False, at=re_opt_out)
+        db.commit()
+        assert db.get(WorkerAvailability, w2_id).unavailable_since == re_opt_out
