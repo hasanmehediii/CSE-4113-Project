@@ -8,7 +8,7 @@ import os
 import subprocess
 import sys
 import uuid
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, wait
 from pathlib import Path
 from threading import Barrier
 
@@ -781,26 +781,31 @@ def test_concurrent_first_time_worker_availability_writes_and_alert(databases):
         db.commit()
         wid = worker.id
 
-    # Two separate transactions simultaneously create the worker's first availability row.
-    ready = Barrier(2)
-
-    def first_write(ts: int) -> tuple[bool, int | None]:
+    # Two transactions overlap on the worker's first availability row. The second starts while
+    # the first is still uncommitted, so neither can see an existing row to lock. A check-then-
+    # insert fails here every time with a duplicate key; the upsert waits and then updates.
+    def second_write() -> tuple[bool, int | None]:
         with factory() as db:
-            ready.wait(timeout=10)
-            row = record_availability(db, wid, False, at=ts)
+            row = record_availability(db, wid, False, at=t_second)
             db.commit()
             return row.is_available, row.unavailable_since
 
-    with ThreadPoolExecutor(max_workers=2) as pool:
-        results = list(pool.map(first_write, [t_first, t_second]))
+    with ThreadPoolExecutor(max_workers=1) as pool, factory() as first:
+        record_availability(first, wid, False, at=t_first)
+        first.flush()
+        pending = pool.submit(second_write)
+        finished, _ = wait([pending], timeout=1)
+        assert not finished, "the second write must wait for the first transaction"
+        first.commit()
+        # The repeated opt-out keeps the first recorded transition time.
+        assert pending.result(timeout=15) == (False, t_first)
 
-    assert all(is_avail is False for is_avail, _ in results)
     with factory() as db:
         rows = db.scalars(select(WorkerAvailability).where(WorkerAvailability.user_id == wid)).all()
         assert len(rows) == 1
         persisted = rows[0]
         assert persisted.is_available is False
-        assert persisted.unavailable_since in {t_first, t_second}
+        assert persisted.unavailable_since == t_first
         recorded_since = persisted.unavailable_since
 
         # Subsequent repeated opt-out preserves the recorded unavailable_since timestamp.
