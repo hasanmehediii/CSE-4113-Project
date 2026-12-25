@@ -275,7 +275,7 @@ def create_complaint(db: Session, user: User, data):
         raise HTTPException(422, "Unknown road")
     parent = None
     if data.kind == "complaint":
-        if db.bind.dialect.name == "postgresql":
+        if db.get_bind().dialect.name == "postgresql":
             # Serialize matching and insertion, including the first two reports
             # of an incident. A per-category transaction lock also covers nearby
             # points on opposite sides of a geographic grid boundary.
@@ -330,9 +330,11 @@ def create_complaint(db: Session, user: User, data):
             parent.road_id = data.road_id
     db.add_all(ComplaintImage(complaint_id=row.id, url=url) for url in data.images)
     canonical_id = parent.id if parent else row.id
-    row.points_awarded = 0
+    points_awarded = 0
     if parent and parent.verified_at and parent.status != "false":
-        row.points_awarded = award_verified(db, parent, [user.id])
+        points_awarded = award_verified(db, parent, [user.id])
+    # Not a column: only a newly created report carries it (serializers check with hasattr).
+    row.points_awarded = points_awarded  # type: ignore[attr-defined]
     event(
         db,
         "complaint.created",

@@ -4,15 +4,16 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 
 from app.core.dependencies import Database, require_csrf, require_roles
 from app.core.rate_limit import enforce
+from app.models.user import User
 from app.schemas.civic import ComplaintInput, EvidenceInput, ResolutionInput, VoteInput
 from app.services import civic_service as service
 
 router = APIRouter(prefix="/complaints", tags=["Complaints"], dependencies=[Depends(require_csrf)])
-Contributor = Annotated[object, Depends(require_roles("citizen", "worker", "admin"))]
-Citizen = Annotated[object, Depends(require_roles("citizen"))]
+Contributor = Annotated[User, Depends(require_roles("citizen", "worker", "admin"))]
+Citizen = Annotated[User, Depends(require_roles("citizen"))]
 # Citizens vote; approved workers may confirm (like) a report.
-Voter = Annotated[object, Depends(require_roles("citizen", "worker"))]
-Worker = Annotated[object, Depends(require_roles("worker"))]
+Voter = Annotated[User, Depends(require_roles("citizen", "worker"))]
+Worker = Annotated[User, Depends(require_roles("worker"))]
 
 
 @router.get("")

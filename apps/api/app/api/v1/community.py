@@ -14,6 +14,7 @@ from app.models.civic import (
     WorkerLocation,
     now,
 )
+from app.models.user import User
 from app.schemas.civic import (
     AvailabilityInput,
     ResolutionVoteInput,
@@ -25,9 +26,9 @@ from app.services.worker_availability_service import record_availability
 from app.services.worker_service import submit_application
 
 router = APIRouter(tags=["Community"], dependencies=[Depends(require_csrf)])
-Member = Annotated[object, Depends(require_roles("citizen", "worker", "admin"))]
-Citizen = Annotated[object, Depends(require_roles("citizen"))]
-Worker = Annotated[object, Depends(require_roles("worker"))]
+Member = Annotated[User, Depends(require_roles("citizen", "worker", "admin"))]
+Citizen = Annotated[User, Depends(require_roles("citizen"))]
+Worker = Annotated[User, Depends(require_roles("worker"))]
 
 
 @router.get("/me/points")

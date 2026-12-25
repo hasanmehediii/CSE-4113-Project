@@ -1,15 +1,17 @@
 """Regression tests for batched complaint list serialization (issue #44)."""
 
 import pytest
-from sqlalchemy import event
+from sqlalchemy import event, select
 
 from app.models.civic import (
+    Assignment,
     Complaint,
     ComplaintImage,
     ComplaintPrediction,
     ComplaintVote,
     ModerationCase,
 )
+from app.services import civic_service
 from tests import test_civic
 
 
@@ -245,3 +247,40 @@ def test_complaint_list_batches_related_queries_and_preserves_fields(batch_env):
     assert review_item["under_review"] is True
     assert review_item["priority_source"] == "category_rules"
     assert review_item["images"] == ["https://example.com/review.jpg"]
+
+    # The batched serializer must agree with the single-report serializer field for field.
+    def comparable(item):
+        return {**item, "images": sorted(item["images"])}
+
+    with factory() as db:
+        rows = db.scalars(select(Complaint).order_by(Complaint.id)).all()
+        assert len(rows) == 32
+        batched = [comparable(item) for item in civic_service.public_complaints(db, rows)]
+        assert batched == [comparable(civic_service.public_complaint(db, row)) for row in rows]
+
+    # The author's own list and both worker queue modes use the same batching.
+    with factory() as db:
+        for idx, row in enumerate(rows):
+            if row.incident_id is None:
+                db.add(
+                    Assignment(
+                        complaint_id=row.id,
+                        worker_id=worker,
+                        assigned_by=author_a,
+                        source="admin",
+                        status="active" if idx % 2 else "completed",
+                    )
+                )
+        db.commit()
+    for user_id, path in (
+        (author_a, "/api/v1/me/complaints?"),
+        (worker, "/api/v1/workers/assignments?status=active&"),
+        (worker, "/api/v1/workers/assignments?status=completed&"),
+    ):
+        test_civic.sign_in(client, factory, user_id)
+        small, small_count = _count_queries(engine, lambda p=path: client.get(f"{p}limit=2"))
+        full, full_count = _count_queries(engine, lambda p=path: client.get(f"{p}limit=30"))
+        assert small.status_code == full.status_code == 200
+        assert len(small.json()) == 2 and len(full.json()) > 10
+        assert full.json()[:2] == small.json()
+        assert full_count == small_count
