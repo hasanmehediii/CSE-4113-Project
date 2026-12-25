@@ -6,7 +6,9 @@ from datetime import UTC, datetime
 from typing import Any
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import func, select
+from sqlalchemy import case, func, select
+from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
@@ -31,42 +33,63 @@ def record_availability(
     *,
     at: int | None = None,
 ) -> WorkerAvailability:
-    """Persist explicit availability transitions without restarting an ongoing opt-out."""
+    """Persist explicit availability transitions atomically without restarting an ongoing opt-out."""
     ts = now() if at is None else at
-    row = db.scalar(
-        select(WorkerAvailability)
-        .where(WorkerAvailability.user_id == user_id)
-        .with_for_update()
-    )
-    if row is None:
-        row = WorkerAvailability(
+    dialect = db.get_bind().dialect.name
+    insert_fn = pg_insert if dialect == "postgresql" else sqlite_insert
+    if available:
+        update_values = {
+            "is_available": True,
+            "unavailable_since": None,
+            "updated_at": ts,
+        }
+    else:
+        # Preserve the start of an already-open unavailable interval on repeated opt-outs
+        # or GPS refreshes while unavailable.
+        update_values = {
+            "is_available": False,
+            "unavailable_since": case(
+                (
+                    WorkerAvailability.is_available.is_(True)
+                    | WorkerAvailability.unavailable_since.is_(None),
+                    ts,
+                ),
+                else_=WorkerAvailability.unavailable_since,
+            ),
+            "updated_at": ts,
+        }
+    stmt = (
+        insert_fn(WorkerAvailability)
+        .values(
             user_id=user_id,
             is_available=available,
             unavailable_since=None if available else ts,
             updated_at=ts,
         )
-        db.add(row)
-        return row
-    if available:
-        row.is_available = True
-        row.unavailable_since = None
-    else:
-        # Preserve the start of an already-open unavailable interval on repeated opt-outs
-        # or GPS refreshes while unavailable.
-        if row.is_available or row.unavailable_since is None:
-            row.unavailable_since = ts
-        row.is_available = False
-    row.updated_at = ts
-    return row
+        .on_conflict_do_update(
+            index_elements=[WorkerAvailability.user_id],
+            set_=update_values,
+        )
+    )
+    db.execute(stmt)
+    return db.scalars(
+        select(WorkerAvailability)
+        .where(WorkerAvailability.user_id == user_id)
+        .execution_options(populate_existing=True)
+    ).one()
 
 
 def _active_unassigned_backlog(db: Session, current_ts: int, window_minutes: int) -> int:
     """Count distinct unassigned, actionable incidents created in the rolling window."""
     window_start = current_ts - window_minutes * 60
-    active_assignment = select(Assignment.id).where(
-        Assignment.complaint_id == Complaint.id,
-        Assignment.status == "active",
-    ).exists()
+    active_assignment = (
+        select(Assignment.id)
+        .where(
+            Assignment.complaint_id == Complaint.id,
+            Assignment.status == "active",
+        )
+        .exists()
+    )
     return int(
         db.scalar(
             select(func.count())
