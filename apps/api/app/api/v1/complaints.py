@@ -4,15 +4,16 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 
 from app.core.dependencies import Database, require_csrf, require_roles
 from app.core.rate_limit import enforce
+from app.models.user import User
 from app.schemas.civic import ComplaintInput, EvidenceInput, ResolutionInput, VoteInput
 from app.services import civic_service as service
 
 router = APIRouter(prefix="/complaints", tags=["Complaints"], dependencies=[Depends(require_csrf)])
-Contributor = Annotated[object, Depends(require_roles("citizen", "worker", "admin"))]
-Citizen = Annotated[object, Depends(require_roles("citizen"))]
+Contributor = Annotated[User, Depends(require_roles("citizen", "worker", "admin"))]
+Citizen = Annotated[User, Depends(require_roles("citizen"))]
 # Citizens vote; approved workers may confirm (like) a report.
-Voter = Annotated[object, Depends(require_roles("citizen", "worker"))]
-Worker = Annotated[object, Depends(require_roles("worker"))]
+Voter = Annotated[User, Depends(require_roles("citizen", "worker"))]
+Worker = Annotated[User, Depends(require_roles("worker"))]
 
 
 @router.get("")
@@ -45,14 +46,14 @@ def complaints(
         all_reports=all_reports,
     )
     if ranked:
+        serialized = service.public_complaints(db, [row for row, _ in rows])
         result = []
-        for row, urgency in rows:
-            complaint = service.public_complaint(db, row)
+        for complaint, (_, urgency) in zip(serialized, rows, strict=True):
             if urgency is not None:
                 complaint["urgency"] = urgency
             result.append(complaint)
         return result
-    return [service.public_complaint(db, row) for row in rows]
+    return service.public_complaints(db, rows)
 
 
 @router.post("", status_code=201)
@@ -69,15 +70,18 @@ def similar(
     category_code: str = Query(min_length=1, max_length=40),
     road_id: str | None = Query(default=None, max_length=36),
 ):
-    return [service.public_complaint(db, row) for row in service.incident_candidates(
-        db, latitude, longitude, category_code, road_id
-    )]
+    return service.public_complaints(
+        db,
+        service.incident_candidates(db, latitude, longitude, category_code, road_id),
+    )
 
 
 @router.get("/{complaint_id}/reports")
 def reports(
-    complaint_id: str, db: Database,
-    limit: int = Query(default=10, ge=1, le=30), offset: int = Query(default=0, ge=0),
+    complaint_id: str,
+    db: Database,
+    limit: int = Query(default=10, ge=1, le=30),
+    offset: int = Query(default=0, ge=0),
 ):
     return service.incident_reports(db, complaint_id, limit, offset)
 
