@@ -32,7 +32,8 @@ Worker = Annotated[object, Depends(require_roles("worker"))]
 
 @router.get("/me/points")
 def points(
-    user: Member, db: Database,
+    user: Member,
+    db: Database,
     limit: int = Query(default=100, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
 ):
@@ -40,11 +41,14 @@ def points(
         select(PointEntry)
         .where(PointEntry.user_id == user.id)
         .order_by(PointEntry.created_at.desc(), PointEntry.id)
-        .offset(offset).limit(limit)
+        .offset(offset)
+        .limit(limit)
     ).all()
     return {
         "balance": service.balance(db, user.id),
-        "total": db.scalar(select(func.count()).select_from(PointEntry).where(PointEntry.user_id == user.id)),
+        "total": db.scalar(
+            select(func.count()).select_from(PointEntry).where(PointEntry.user_id == user.id)
+        ),
         "entries": [
             {
                 "id": e.id,
@@ -60,27 +64,40 @@ def points(
 
 @router.get("/me/complaints")
 def my_complaints(
-    user: Member, db: Database,
+    user: Member,
+    db: Database,
     limit: int = Query(default=30, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
     include_total: bool = False,
 ):
-    items = [service.public_complaint(db, row) for row in service.list_complaints(
-        db, mine=user.id, limit=limit, offset=offset
-    )]
+    items = service.public_complaints(
+        db,
+        service.list_complaints(db, mine=user.id, limit=limit, offset=offset),
+    )
     if not include_total:
         return items  # Preserve the existing array response for older clients.
-    return {"items": items, "total": db.scalar(select(func.count()).select_from(Complaint).where(
-        Complaint.author_id == user.id
-    ))}
+    return {
+        "items": items,
+        "total": db.scalar(
+            select(func.count()).select_from(Complaint).where(Complaint.author_id == user.id)
+        ),
+    }
 
 
 @router.get("/me/complaints/{complaint_id}/participation")
 def participation(complaint_id: str, user: Member, db: Database):
     report = service.get_complaint(db, complaint_id)
-    return {"is_reporter": db.scalar(select(Complaint.id).where(
-        service.incident_members(report.incident_id or report.id), Complaint.author_id == user.id
-    ).limit(1)) is not None}
+    return {
+        "is_reporter": db.scalar(
+            select(Complaint.id)
+            .where(
+                service.incident_members(report.incident_id or report.id),
+                Complaint.author_id == user.id,
+            )
+            .limit(1)
+        )
+        is not None
+    }
 
 
 @router.get("/workers/application")
@@ -128,7 +145,8 @@ def location(data: WorkerLocationInput, user: Worker, db: Database):
 
 @router.get("/workers/assignments")
 def assignments(
-    user: Worker, db: Database,
+    user: Worker,
+    db: Database,
     status: Literal["active", "completed", "cancelled"] | None = None,
     category: str | None = Query(default=None, max_length=40),
     offset: int = Query(default=0, ge=0),
@@ -138,23 +156,26 @@ def assignments(
     if status:
         query = query.where(Assignment.status == status)
     if status == "active":
-        candidates = select(Complaint).where(Complaint.id.in_(
-            query.with_only_columns(Assignment.complaint_id)
-        ))
+        candidates = select(Complaint).where(
+            Complaint.id.in_(query.with_only_columns(Assignment.complaint_id))
+        )
         if category:
             candidates = candidates.where(Complaint.category_code == category)
         ranked = service.rank_incidents(db, candidates, limit, offset, keep_unscored=True)
         assignments_by_incident = {
-            row.complaint_id: row for row in db.scalars(query.where(
-                Assignment.complaint_id.in_([complaint.id for complaint, _ in ranked])
-            ))
+            row.complaint_id: row
+            for row in db.scalars(
+                query.where(Assignment.complaint_id.in_([complaint.id for complaint, _ in ranked]))
+            )
         }
+        matched = [
+            (assignments_by_incident[complaint.id], complaint, urgency)
+            for complaint, urgency in ranked
+            if complaint.id in assignments_by_incident
+        ]
+        serialized = service.public_complaints(db, [complaint for _, complaint, _ in matched])
         result = []
-        for complaint, urgency in ranked:
-            assignment = assignments_by_incident.get(complaint.id)
-            if assignment is None:
-                continue
-            public = service.public_complaint(db, complaint)
+        for (assignment, _, urgency), public in zip(matched, serialized, strict=True):
             if urgency is not None:
                 public["urgency"] = urgency
             result.append(assignment_output(assignment, public))
@@ -166,15 +187,33 @@ def assignments(
     rows = db.scalars(
         query.order_by(Assignment.created_at.desc(), Assignment.id).offset(offset).limit(limit)
     ).all()
+    complaints_by_id = (
+        {
+            c.id: c
+            for c in db.scalars(
+                select(Complaint).where(Complaint.id.in_([r.complaint_id for r in rows]))
+            ).all()
+        }
+        if rows
+        else {}
+    )
+    ordered_complaints = [
+        complaints_by_id[r.complaint_id] for r in rows if r.complaint_id in complaints_by_id
+    ]
+    serialized = service.public_complaints(db, ordered_complaints)
+    serialized_by_id = {item["id"]: item for item in serialized}
     return [
-        assignment_output(r, service.public_complaint(db, service.get_complaint(db, r.complaint_id)))
+        assignment_output(r, serialized_by_id[r.complaint_id])
         for r in rows
+        if r.complaint_id in serialized_by_id
     ]
 
 
 def assignment_output(assignment, complaint):
     return {
-        "id": assignment.id, "status": assignment.status, "source": assignment.source,
+        "id": assignment.id,
+        "status": assignment.status,
+        "source": assignment.source,
         "complaint": complaint,
     }
 

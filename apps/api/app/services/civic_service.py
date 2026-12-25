@@ -84,28 +84,43 @@ def incident_root():
 def under_dislike_review():
     """Unverified reports that 5 citizens disliked wait for the mayor before they count again."""
     root = aliased(Complaint)
-    return select(ModerationCase.id).join(root, root.id == ModerationCase.complaint_id).where(
-        ModerationCase.complaint_id == incident_root(),
-        ModerationCase.kind == "disliked_report",
-        ModerationCase.status == "open",
-        root.verified_at.is_(None),
-    ).exists()
+    return (
+        select(ModerationCase.id)
+        .join(root, root.id == ModerationCase.complaint_id)
+        .where(
+            ModerationCase.complaint_id == incident_root(),
+            ModerationCase.kind == "disliked_report",
+            ModerationCase.status == "open",
+            root.verified_at.is_(None),
+        )
+        .exists()
+    )
 
 
 def report_counts_on_map():
     """A report shapes live road conditions only while its author is not blocked and it is
     not under dislike review. False reports are excluded separately by status."""
     author = aliased(User)
-    active_author = select(author.id).where(author.id == Complaint.author_id, author.is_active.is_(True)).exists()
+    active_author = (
+        select(author.id)
+        .where(author.id == Complaint.author_id, author.is_active.is_(True))
+        .exists()
+    )
     return and_(active_author, ~under_dislike_review())
 
 
 def incident_counts_on_map():
     """Like report_counts_on_map, for an incident row: it counts while any reporter is active."""
     member, author = aliased(Complaint), aliased(User)
-    active_reporter = select(member.id).join(author, author.id == member.author_id).where(
-        or_(member.id == Complaint.id, member.incident_id == Complaint.id), author.is_active.is_(True)
-    ).exists()
+    active_reporter = (
+        select(member.id)
+        .join(author, author.id == member.author_id)
+        .where(
+            or_(member.id == Complaint.id, member.incident_id == Complaint.id),
+            author.is_active.is_(True),
+        )
+        .exists()
+    )
     return and_(active_reporter, ~under_dislike_review())
 
 
@@ -114,13 +129,18 @@ def active_complaint_reports():
     root = aliased(Complaint)
     return (
         select(
-            root.id.label("incident_id"), root.road_id.label("road_id"),
-            Complaint.author_id, Complaint.created_at,
+            root.id.label("incident_id"),
+            root.road_id.label("road_id"),
+            Complaint.author_id,
+            Complaint.created_at,
         )
         .join(root, root.id == incident_root())
         .where(
-            root.kind == "complaint", root.status.in_(OPEN),
-            Complaint.kind == "complaint", Complaint.status.in_(OPEN), report_counts_on_map(),
+            root.kind == "complaint",
+            root.status.in_(OPEN),
+            Complaint.kind == "complaint",
+            Complaint.status.in_(OPEN),
+            report_counts_on_map(),
         )
     )
 
@@ -156,13 +176,23 @@ def rank_incidents(db, candidates, limit, offset, *, keep_unscored=False):
     )
     roads = road_complaint_counts(reports, timestamp - RECENT_MINUTES * 60).subquery()
     query = (
-        select(Complaint, Category.base_priority, witnesses.c.reporters,
-               roads.c.recent_reporters, roads.c.incident_count, roads.c.reporters)
+        select(
+            Complaint,
+            Category.base_priority,
+            witnesses.c.reporters,
+            roads.c.recent_reporters,
+            roads.c.incident_count,
+            roads.c.reporters,
+        )
         .join(ids, ids.c.id == Complaint.id)
         .join(witnesses, witnesses.c.incident_id == Complaint.id, isouter=keep_unscored)
         .join(Category, Category.code == Complaint.category_code)
         .outerjoin(roads, roads.c.road_id == Complaint.road_id)
-        .where(Complaint.incident_id.is_(None), Complaint.kind == "complaint", Complaint.status.in_(OPEN))
+        .where(
+            Complaint.incident_id.is_(None),
+            Complaint.kind == "complaint",
+            Complaint.status.in_(OPEN),
+        )
     )
     features = []
     for row, severity, reporters, recent, road_incidents, road_reporters in db.execute(query):
@@ -172,11 +202,19 @@ def rank_incidents(db, candidates, limit, offset, *, keep_unscored=False):
         # Splitting reports into separate incidents cannot create independent road evidence.
         independent_reporters = max(0, (road_reporters or 0) - reporters)
         other_incidents = min((road_incidents or 1) - 1, independent_reporters)
-        features.append((row, UrgencyFeatures(
-            severity=severity, reporters=reporters, recent_road_reporters=recent or 0,
-            other_open_incidents=other_incidents, verified=bool(row.verified_at),
-            waiting_hours=max(0, (timestamp - row.created_at) // 3600),
-        )))
+        features.append(
+            (
+                row,
+                UrgencyFeatures(
+                    severity=severity,
+                    reporters=reporters,
+                    recent_road_reporters=recent or 0,
+                    other_open_incidents=other_incidents,
+                    verified=bool(row.verified_at),
+                    waiting_hours=max(0, (timestamp - row.created_at) // 3600),
+                ),
+            )
+        )
     return rank_candidates(features, limit, offset)
 
 
@@ -185,10 +223,14 @@ def set_incident_status(db, row, status):
     db.execute(update(Complaint).where(Complaint.incident_id == row.id).values(status=status))
 
 
-def incident_candidates(db, latitude, longitude, category_code, road_id=None, *, lock=False, incident_id=None):
+def incident_candidates(
+    db, latitude, longitude, category_code, road_id=None, *, lock=False, incident_id=None
+):
     query = select(Complaint).where(
-        Complaint.kind == "complaint", Complaint.incident_id.is_(None),
-        Complaint.status.in_(OPEN), Complaint.category_code == category_code,
+        Complaint.kind == "complaint",
+        Complaint.incident_id.is_(None),
+        Complaint.status.in_(OPEN),
+        Complaint.category_code == category_code,
         Complaint.updated_at >= now() - INCIDENT_WINDOW_SECONDS,
     )
     if road_id:
@@ -237,20 +279,35 @@ def create_complaint(db: Session, user: User, data):
             # Serialize matching and insertion, including the first two reports
             # of an incident. A per-category transaction lock also covers nearby
             # points on opposite sides of a geographic grid boundary.
-            db.execute(select(func.pg_advisory_xact_lock(func.hashtext(
-                "incident-group:" + data.category_code
-            ))))
+            db.execute(
+                select(
+                    func.pg_advisory_xact_lock(
+                        func.hashtext("incident-group:" + data.category_code)
+                    )
+                )
+            )
         if not data.separate_incident:
             candidates = incident_candidates(
-                db, data.latitude, data.longitude, data.category_code, data.road_id,
-                lock=True, incident_id=data.incident_id,
+                db,
+                data.latitude,
+                data.longitude,
+                data.category_code,
+                data.road_id,
+                lock=True,
+                incident_id=data.incident_id,
             )
             if data.incident_id:
                 parent = next((row for row in candidates if row.id == data.incident_id), None)
                 if not parent:
-                    raise HTTPException(409, "That incident is no longer an eligible match. Refresh the nearby incidents.")
+                    raise HTTPException(
+                        409,
+                        "That incident is no longer an eligible match. Refresh the nearby incidents.",
+                    )
             elif len(candidates) > 1:
-                raise HTTPException(409, "Several nearby incidents match. Choose one or mark this as a separate incident.")
+                raise HTTPException(
+                    409,
+                    "Several nearby incidents match. Choose one or mark this as a separate incident.",
+                )
             elif candidates:
                 parent = candidates[0]
     row = Complaint(
@@ -304,9 +361,11 @@ def vote_counts(db, model, target_field, target_id):
     if model is ComplaintVote:
         # A voter can later become a witness. Preserve their vote record, but it
         # must no longer count as an independent vote on their own incident.
-        query = query.where(~select(Complaint.id).where(
-            incident_members(target_id), Complaint.author_id == User.id
-        ).exists())
+        query = query.where(
+            ~select(Complaint.id)
+            .where(incident_members(target_id), Complaint.author_id == User.id)
+            .exists()
+        )
     rows = db.execute(query).all()
     counts = dict(rows)
     return {"likes": counts.get(1, 0), "dislikes": counts.get(-1, 0)}
@@ -325,9 +384,9 @@ def worker_confirmations(db, incident_id):
             User.is_active.is_(True),
             User.role == "worker",
             WorkerApplication.status == "approved",
-            ~select(Complaint.id).where(
-                incident_members(incident_id), Complaint.author_id == User.id
-            ).exists(),
+            ~select(Complaint.id)
+            .where(incident_members(incident_id), Complaint.author_id == User.id)
+            .exists(),
         )
     )
 
@@ -344,7 +403,11 @@ def award_verified(db, row, user_ids):
     given = 0
     for user_id in user_ids:
         source = f"verified:{row.id}:{user_id}"
-        given = 0 if db.scalar(select(PointEntry.id).where(PointEntry.source_key == source)) else REPORT_POINTS
+        given = (
+            0
+            if db.scalar(select(PointEntry.id).where(PointEntry.source_key == source))
+            else REPORT_POINTS
+        )
         points(db, user_id, REPORT_POINTS, "report_verified", source, row.id)
     return given
 
@@ -355,11 +418,17 @@ def check_verified(db, row):
     if row.verified_at or row.status == "false":
         return
     votes = report_votes(db, row.id)
-    if votes["likes"] < VERIFY_CITIZEN_LIKES and votes["worker_confirmations"] < VERIFY_WORKER_CONFIRMATIONS:
+    if (
+        votes["likes"] < VERIFY_CITIZEN_LIKES
+        and votes["worker_confirmations"] < VERIFY_WORKER_CONFIRMATIONS
+    ):
         return
     row.verified_at = now()
     reporters = db.scalars(
-        select(Complaint.author_id).where(incident_members(row.id)).distinct().order_by(Complaint.author_id)
+        select(Complaint.author_id)
+        .where(incident_members(row.id))
+        .distinct()
+        .order_by(Complaint.author_id)
     ).all()
     award_verified(db, row, reporters)
     event(db, "complaint.verified", row.id, reporters=len(reporters))
@@ -391,7 +460,9 @@ def check_false(db, row):
     if db.scalar(select(ModerationCase.id).where(ModerationCase.source_key == f"false:{row.id}")):
         return  # An administrator's adjudication is final for this report.
     disliked = db.scalar(
-        select(ModerationCase).where(ModerationCase.source_key == f"disliked:{row.id}").with_for_update()
+        select(ModerationCase)
+        .where(ModerationCase.source_key == f"disliked:{row.id}")
+        .with_for_update()
     )
     if disliked and disliked.status != "open":
         return  # An administrator already reviewed this report.
@@ -406,9 +477,9 @@ def check_false(db, row):
             User.is_active.is_(True),
             User.role == "worker",
             WorkerApplication.status == "approved",
-            ~select(Complaint.id).where(
-                incident_members(row.id), Complaint.author_id == User.id
-            ).exists(),
+            ~select(Complaint.id)
+            .where(incident_members(row.id), Complaint.author_id == User.id)
+            .exists(),
         )
     )
     if votes["dislikes"] < DISLIKES_FOR_REVIEW:
@@ -417,12 +488,14 @@ def check_false(db, row):
         # Dislikes alone do not mark a report false; an administrator reviews it
         # and may rule it false and block the reporter.
         if not disliked:
-            db.add(ModerationCase(
-                subject_user_id=row.author_id,
-                complaint_id=row.id,
-                source_key=f"disliked:{row.id}",
-                kind="disliked_report",
-            ))
+            db.add(
+                ModerationCase(
+                    subject_user_id=row.author_id,
+                    complaint_id=row.id,
+                    source_key=f"disliked:{row.id}",
+                    kind="disliked_report",
+                )
+            )
             event(db, "complaint.disliked", row.id, subject_user_id=row.author_id)
         return
     false_ruling(db, row)
@@ -442,15 +515,19 @@ def check_false(db, row):
 
 def vote_complaint(db, user, complaint_id, value):
     row = get_complaint(db, complaint_id, lock=True)
-    if db.scalar(select(Complaint.id).where(
-        incident_members(row.id), Complaint.author_id == user.id
-    ).limit(1)):
+    if db.scalar(
+        select(Complaint.id)
+        .where(incident_members(row.id), Complaint.author_id == user.id)
+        .limit(1)
+    ):
         raise HTTPException(403, "You cannot vote on your own report")
     if row.status == "false":
         raise HTTPException(409, "This report has been marked false")
     if user.role == "worker":
         if value != 1:
-            raise HTTPException(422, "Workers dispute a report with false-information evidence instead")
+            raise HTTPException(
+                422, "Workers dispute a report with false-information evidence instead"
+            )
         approved_worker(db, user.id)
     vote = db.get(ComplaintVote, (row.id, user.id))
     if vote:
@@ -465,9 +542,11 @@ def vote_complaint(db, user, complaint_id, value):
 
 def false_report(db, worker, complaint_id, data):
     row = get_complaint(db, complaint_id, lock=True)
-    if db.scalar(select(Complaint.id).where(
-        incident_members(row.id), Complaint.author_id == worker.id
-    ).limit(1)):
+    if db.scalar(
+        select(Complaint.id)
+        .where(incident_members(row.id), Complaint.author_id == worker.id)
+        .limit(1)
+    ):
         raise HTTPException(403, "You cannot tag your own report")
     if row.status == "false":
         raise HTTPException(409, "This report has already been marked false")
@@ -545,8 +624,10 @@ def list_complaints(
             return rank_incidents(db, query, limit, offset)
         # Explicit historical filters still support the original category ordering.
         predicted = aliased(Category)
-        priority = case((ComplaintPrediction.confidence >= 0.6, predicted.base_priority),
-                        else_=Category.base_priority)
+        priority = case(
+            (ComplaintPrediction.confidence >= 0.6, predicted.base_priority),
+            else_=Category.base_priority,
+        )
         history = (
             query.join(Category, Category.code == Complaint.category_code)
             .outerjoin(ComplaintPrediction, ComplaintPrediction.complaint_id == Complaint.id)
@@ -560,69 +641,194 @@ def list_complaints(
     return db.scalars(query.limit(limit).offset(offset)).all()
 
 
-def public_complaint(db, row, detail=False):
-    root = db.get(Complaint, row.incident_id) if row.incident_id else row
-    author = db.get(User, row.author_id)
-    result = {
-        key: getattr(row, key)
-        for key in (
-            "id",
-            "road_id",
-            "category_code",
-            "kind",
-            "title",
-            "description",
-            "address",
-            "latitude",
-            "longitude",
-            "condition",
-            "status",
-            "created_at",
-            "updated_at",
-            "voice_note",
-        )
+def public_complaints(db, rows):
+    """Serialize a page of complaints with batched incident-level and report-level lookups."""
+    if not rows:
+        return []
+
+    rows_by_id = {row.id: row for row in rows}
+    missing_root_ids = {
+        row.incident_id for row in rows if row.incident_id and row.incident_id not in rows_by_id
     }
-    result["author_name"] = author.name if author else "Resident"
-    result["status"] = root.status
-    result["incident_id"] = root.id if row.kind == "complaint" else None
-    counts = db.execute(select(
-        func.count(Complaint.id), func.count(Complaint.author_id.distinct())
-    ).where(incident_members(root.id))).one()
-    result["incident_report_count"], result["incident_reporter_count"] = counts
-    if hasattr(row, "points_awarded"):
-        result["points_awarded"] = row.points_awarded
-    result["images"] = list(
-        db.scalars(select(ComplaintImage.url).where(ComplaintImage.complaint_id == row.id))
+    roots_by_id = dict(rows_by_id)
+    if missing_root_ids:
+        for root in db.scalars(select(Complaint).where(Complaint.id.in_(missing_root_ids))).all():
+            roots_by_id[root.id] = root
+
+    row_roots = [roots_by_id[row.incident_id] if row.incident_id else row for row in rows]
+    root_ids = list({root.id: None for root in row_roots})
+    report_ids = [row.id for row in rows]
+    author_ids = {row.author_id for row in rows}
+
+    authors = dict(db.execute(select(User.id, User.name).where(User.id.in_(author_ids))).all())
+
+    root_expr = incident_root()
+    counts_by_root = {
+        rid: (report_count, reporter_count)
+        for rid, report_count, reporter_count in db.execute(
+            select(
+                root_expr.label("root_id"),
+                func.count(Complaint.id),
+                func.count(Complaint.author_id.distinct()),
+            )
+            .where(or_(Complaint.id.in_(root_ids), Complaint.incident_id.in_(root_ids)))
+            .group_by(root_expr)
+        ).all()
+    }
+
+    images_by_report: dict[str, list[str]] = {rid: [] for rid in report_ids}
+    for cid, url in db.execute(
+        select(ComplaintImage.complaint_id, ComplaintImage.url).where(
+            ComplaintImage.complaint_id.in_(report_ids)
+        )
+    ).all():
+        images_by_report[cid].append(url)
+
+    member = aliased(Complaint)
+    is_incident_reporter = (
+        select(member.id)
+        .where(
+            or_(
+                member.id == ComplaintVote.complaint_id,
+                member.incident_id == ComplaintVote.complaint_id,
+            ),
+            member.author_id == User.id,
+        )
+        .exists()
     )
-    result.update(report_votes(db, root.id))
-    result["verified"] = bool(root.verified_at)
-    result["under_review"] = not root.verified_at and bool(db.scalar(select(ModerationCase.id).where(
-        ModerationCase.complaint_id == root.id, ModerationCase.kind == "disliked_report",
-        ModerationCase.status == "open",
-    )))
-    result["priority"] = db.get(Category, row.category_code).base_priority
-    result["priority_source"] = "category_rules"
-    prediction = db.get(ComplaintPrediction, root.id)
-    result["classification"] = None
-    if prediction and prediction.status == "ready":
-        result["classification"] = {
-            "category": prediction.predicted_category,
-            "confidence": prediction.confidence,
-            "model_version": prediction.model_version,
+
+    votes_by_root: dict[str, dict[str, int]] = {
+        rid: {"likes": 0, "dislikes": 0, "worker_confirmations": 0} for rid in root_ids
+    }
+    for rid, value, count in db.execute(
+        select(ComplaintVote.complaint_id, ComplaintVote.value, func.count())
+        .join(User, User.id == ComplaintVote.user_id)
+        .where(
+            ComplaintVote.complaint_id.in_(root_ids),
+            User.role == "citizen",
+            User.is_active.is_(True),
+            User.email_verified.is_(True),
+            ~is_incident_reporter,
+        )
+        .group_by(ComplaintVote.complaint_id, ComplaintVote.value)
+    ).all():
+        if value == 1:
+            votes_by_root[rid]["likes"] = count
+        elif value == -1:
+            votes_by_root[rid]["dislikes"] = count
+
+    for rid, count in db.execute(
+        select(ComplaintVote.complaint_id, func.count())
+        .select_from(ComplaintVote)
+        .join(User, User.id == ComplaintVote.user_id)
+        .join(WorkerApplication, WorkerApplication.user_id == User.id)
+        .where(
+            ComplaintVote.complaint_id.in_(root_ids),
+            ComplaintVote.value == 1,
+            User.is_active.is_(True),
+            User.role == "worker",
+            WorkerApplication.status == "approved",
+            ~is_incident_reporter,
+        )
+        .group_by(ComplaintVote.complaint_id)
+    ).all():
+        votes_by_root[rid]["worker_confirmations"] = count
+
+    unverified_root_ids = [rid for rid in root_ids if not roots_by_id[rid].verified_at]
+    under_review_roots: set[str] = set()
+    if unverified_root_ids:
+        under_review_roots = set(
+            db.scalars(
+                select(ModerationCase.complaint_id)
+                .where(
+                    ModerationCase.complaint_id.in_(unverified_root_ids),
+                    ModerationCase.kind == "disliked_report",
+                    ModerationCase.status == "open",
+                )
+                .distinct()
+            ).all()
+        )
+
+    predictions_by_root = {
+        pred.complaint_id: pred
+        for pred in db.scalars(
+            select(ComplaintPrediction).where(ComplaintPrediction.complaint_id.in_(root_ids))
+        ).all()
+    }
+
+    category_codes = {row.category_code for row in rows}
+    for pred in predictions_by_root.values():
+        if pred.status == "ready" and pred.confidence >= 0.6 and pred.predicted_category:
+            category_codes.add(pred.predicted_category)
+    category_priorities = dict(
+        db.execute(
+            select(Category.code, Category.base_priority).where(Category.code.in_(category_codes))
+        ).all()
+    )
+
+    results = []
+    for row, root in zip(rows, row_roots, strict=True):
+        result = {
+            key: getattr(row, key)
+            for key in (
+                "id",
+                "road_id",
+                "category_code",
+                "kind",
+                "title",
+                "description",
+                "address",
+                "latitude",
+                "longitude",
+                "condition",
+                "status",
+                "created_at",
+                "updated_at",
+                "voice_note",
+            )
         }
-        if prediction.confidence >= 0.6:
-            result["priority"] = db.get(Category, prediction.predicted_category).base_priority
-            result["priority_source"] = "ml_category_rules"
+        result["author_name"] = authors.get(row.author_id) or "Resident"
+        result["status"] = root.status
+        result["incident_id"] = root.id if row.kind == "complaint" else None
+        result["incident_report_count"], result["incident_reporter_count"] = counts_by_root.get(
+            root.id, (0, 0)
+        )
+        if hasattr(row, "points_awarded"):
+            result["points_awarded"] = row.points_awarded
+        result["images"] = images_by_report[row.id]
+        result.update(votes_by_root[root.id])
+        result["verified"] = bool(root.verified_at)
+        result["under_review"] = not root.verified_at and root.id in under_review_roots
+        result["priority"] = category_priorities[row.category_code]
+        result["priority_source"] = "category_rules"
+        prediction = predictions_by_root.get(root.id)
+        result["classification"] = None
+        if prediction and prediction.status == "ready":
+            result["classification"] = {
+                "category": prediction.predicted_category,
+                "confidence": prediction.confidence,
+                "model_version": prediction.model_version,
+            }
+            if prediction.confidence >= 0.6:
+                result["priority"] = category_priorities[prediction.predicted_category]
+                result["priority_source"] = "ml_category_rules"
+        results.append(result)
+    return results
+
+
+def public_complaint(db, row, detail=False):
+    result = public_complaints(db, [row])[0]
     if detail:
+        root_id = row.incident_id or row.id
         assignment = db.scalar(
             select(Assignment).where(
-                Assignment.complaint_id == root.id, Assignment.status == "active"
+                Assignment.complaint_id == root_id, Assignment.status == "active"
             )
         )
         result["active_assignment"] = {"worker_id": assignment.worker_id} if assignment else None
         resolutions = db.scalars(
             select(Resolution)
-            .where(Resolution.complaint_id == root.id)
+            .where(Resolution.complaint_id == root_id)
             .order_by(Resolution.created_at.desc())
         ).all()
         result["resolutions"] = [resolution_output(db, r) for r in resolutions]
@@ -633,16 +839,30 @@ def incident_reports(db, report_id, limit=10, offset=0):
     report = get_complaint(db, report_id)
     root_id = report.incident_id or report.id
     rows = db.execute(
-        select(Complaint, User.name).join(User, User.id == Complaint.author_id)
+        select(Complaint, User.name)
+        .join(User, User.id == Complaint.author_id)
         .where(incident_members(root_id))
-        .order_by(Complaint.created_at, Complaint.id).offset(offset).limit(limit)
+        .order_by(Complaint.created_at, Complaint.id)
+        .offset(offset)
+        .limit(limit)
     ).all()
-    return [{
-        "id": row.id, "title": row.title, "description": row.description,
-        "address": row.address, "latitude": row.latitude, "longitude": row.longitude,
-        "author_name": name, "created_at": row.created_at, "voice_note": row.voice_note,
-        "images": list(db.scalars(select(ComplaintImage.url).where(ComplaintImage.complaint_id == row.id))),
-    } for row, name in rows]
+    return [
+        {
+            "id": row.id,
+            "title": row.title,
+            "description": row.description,
+            "address": row.address,
+            "latitude": row.latitude,
+            "longitude": row.longitude,
+            "author_name": name,
+            "created_at": row.created_at,
+            "voice_note": row.voice_note,
+            "images": list(
+                db.scalars(select(ComplaintImage.url).where(ComplaintImage.complaint_id == row.id))
+            ),
+        }
+        for row, name in rows
+    ]
 
 
 def resolution_output(db, row):
@@ -662,7 +882,9 @@ def resolution_output(db, row):
 
 def approved_worker(db, worker_id):
     worker = db.scalar(
-        select(User).where(User.id == worker_id).with_for_update()
+        select(User)
+        .where(User.id == worker_id)
+        .with_for_update()
         .execution_options(populate_existing=True)
     )
     application = db.get(WorkerApplication, worker_id)
@@ -685,9 +907,9 @@ def assign(db, actor, complaint_id, worker_id=None, *, reassign=False):
             raise HTTPException(409, "Only assigned complaints can be reassigned")
         raise HTTPException(409, "Only open or disputed complaints can be assigned")
     previous = db.scalar(
-        select(Assignment).where(
-            Assignment.complaint_id == row.id, Assignment.status == "active"
-        ).with_for_update()
+        select(Assignment)
+        .where(Assignment.complaint_id == row.id, Assignment.status == "active")
+        .with_for_update()
     )
     if reassign and not previous:
         raise HTTPException(409, "This complaint no longer has an active assignment")
@@ -744,8 +966,11 @@ def assign(db, actor, complaint_id, worker_id=None, *, reassign=False):
     set_incident_status(db, row, "assigned")
     db.flush()
     event(
-        db, "complaint.reassigned" if previous else "complaint.assigned", row.id,
-        worker_id=worker_id, source=source,
+        db,
+        "complaint.reassigned" if previous else "complaint.assigned",
+        row.id,
+        worker_id=worker_id,
+        source=source,
         previous_worker_id=previous.worker_id if previous else None,
     )
     if previous:
@@ -783,9 +1008,11 @@ def resolve(db, worker, complaint_id, data):
     )
     if not assignment or assignment.worker_id != worker.id:
         raise HTTPException(403, "Only the assigned worker can submit completion")
-    if db.scalar(select(Complaint.id).where(
-        incident_members(row.id), Complaint.author_id == worker.id
-    ).limit(1)):
+    if db.scalar(
+        select(Complaint.id)
+        .where(incident_members(row.id), Complaint.author_id == worker.id)
+        .limit(1)
+    ):
         raise HTTPException(409, "A worker cannot resolve their own incident; request reassignment")
     if row.status != "assigned":
         raise HTTPException(409, "Complaint is not ready for completion")
@@ -818,22 +1045,34 @@ def resolve(db, worker, complaint_id, data):
 def supersede_resolutions(db, complaint_id):
     # Explicit ownership survives same-second submissions and later moderation.
     # Keep the original completion, evidence, votes and award history intact.
-    db.execute(update(Resolution).where(
-        Resolution.complaint_id == complaint_id, Resolution.superseded_at.is_(None)
-    ).values(superseded_at=now()))
+    db.execute(
+        update(Resolution)
+        .where(Resolution.complaint_id == complaint_id, Resolution.superseded_at.is_(None))
+        .values(superseded_at=now())
+    )
 
 
 def current_resolution(db, complaint_id):
-    return db.scalar(select(Resolution).join(Assignment, Assignment.id == Resolution.assignment_id).where(
-        Resolution.complaint_id == complaint_id, Resolution.superseded_at.is_(None),
-        Assignment.status == "completed",
-    ))
+    return db.scalar(
+        select(Resolution)
+        .join(Assignment, Assignment.id == Resolution.assignment_id)
+        .where(
+            Resolution.complaint_id == complaint_id,
+            Resolution.superseded_at.is_(None),
+            Assignment.status == "completed",
+        )
+    )
 
 
 def has_active_assignment(db, complaint_id):
-    return db.scalar(select(Assignment.id).where(
-        Assignment.complaint_id == complaint_id, Assignment.status == "active"
-    ).limit(1)) is not None
+    return (
+        db.scalar(
+            select(Assignment.id)
+            .where(Assignment.complaint_id == complaint_id, Assignment.status == "active")
+            .limit(1)
+        )
+        is not None
+    )
 
 
 def vote_resolution(db, user, resolution_id, data):
@@ -850,9 +1089,13 @@ def vote_resolution(db, user, resolution_id, data):
     if resolution.worker_id == user.id:
         raise HTTPException(403, "You cannot verify your own work")
     current = current_resolution(db, row.id)
-    expected_status = {"pending": "awaiting_confirmation", "confirmed": "resolved"}.get(resolution.status)
+    expected_status = {"pending": "awaiting_confirmation", "confirmed": "resolved"}.get(
+        resolution.status
+    )
     if (
-        not current or current.id != resolution.id or row.status != expected_status
+        not current
+        or current.id != resolution.id
+        or row.status != expected_status
         or has_active_assignment(db, row.id)
     ):
         raise HTTPException(409, "This completion is no longer current or is under review")
@@ -941,13 +1184,17 @@ def review_case(db, case_id, admin, data):
         )
         if row.kind == "false_complaint":
             if complaint.status != "false":
-                raise HTTPException(409, "This complaint has moved on; record the review as actioned")
+                raise HTTPException(
+                    409, "This complaint has moved on; record the review as actioned"
+                )
             resolution = current_resolution(db, complaint.id)
             if has_active_assignment(db, complaint.id):
                 restored = "assigned"
             elif resolution:
                 restored = {
-                    "pending": "awaiting_confirmation", "confirmed": "resolved", "disputed": "disputed"
+                    "pending": "awaiting_confirmation",
+                    "confirmed": "resolved",
+                    "disputed": "disputed",
                 }[resolution.status]
             else:
                 # A false ruling cancelled unfinished work; do not reactivate it.
@@ -956,14 +1203,18 @@ def review_case(db, case_id, admin, data):
         else:
             resolution = current_resolution(db, complaint.id)
             if (
-                complaint.status != "disputed" or not resolution or resolution.id != row.resolution_id
+                complaint.status != "disputed"
+                or not resolution
+                or resolution.id != row.resolution_id
                 or has_active_assignment(db, complaint.id)
             ):
                 raise HTTPException(
                     409, "This complaint has moved on; record the review as actioned"
                 )
             resolution.status = "confirmed" if resolution.confirmed_at else "pending"
-            set_incident_status(db, complaint, "resolved" if resolution.confirmed_at else "awaiting_confirmation")
+            set_incident_status(
+                db, complaint, "resolved" if resolution.confirmed_at else "awaiting_confirmation"
+            )
         deduction = db.scalar(select(PointEntry).where(PointEntry.source_key == source))
         if deduction and deduction.delta < 0:
             points(
