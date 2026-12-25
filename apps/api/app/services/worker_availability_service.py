@@ -140,7 +140,7 @@ def evaluate_unavailable_alert(
 
     approved_worker_count = len(roster)
     explicitly_unavailable = [
-        (uid, name, avail)
+        (uid, name, avail.unavailable_since)
         for uid, name, avail in roster
         if avail is not None and avail.is_available is False and avail.unavailable_since is not None
     ]
@@ -159,15 +159,15 @@ def evaluate_unavailable_alert(
     elif not high_demand:
         reason = "below_demand_threshold"
     else:
-        for uid, name, avail in explicitly_unavailable:
-            counted_from = max(day_start_ts, avail.unavailable_since)
+        for uid, name, unavailable_since in explicitly_unavailable:
+            counted_from = max(day_start_ts, unavailable_since)
             counted_minutes = max(0, (current_ts - counted_from) // 60)
             if counted_minutes >= min_unavailable_minutes:
                 workers.append(
                     {
                         "user_id": uid,
                         "name": name,
-                        "unavailable_since": avail.unavailable_since,
+                        "unavailable_since": unavailable_since,
                         "counted_from": counted_from,
                         "counted_minutes": counted_minutes,
                     }
