@@ -48,6 +48,9 @@ services:
 
   ml-service:
     image: ${DUBSIBHAI_REGISTRY:-ghcr.io/hasanmehediii}/dubsibhai-ml-service:${DUBSIBHAI_TAG:-latest}
+    environment:
+      ML_SPEECH_MAX_CONCURRENCY: ${ML_SPEECH_MAX_CONCURRENCY:-2}
+      ML_SPEECH_ADMISSION_SECONDS: ${ML_SPEECH_ADMISSION_SECONDS:-2}
     healthcheck:
       test:
         - CMD

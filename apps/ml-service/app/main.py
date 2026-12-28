@@ -1,3 +1,4 @@
+import asyncio
 import logging
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -34,8 +35,11 @@ def load_model(application: FastAPI, kind: str, loader, path: Path) -> None:
 @asynccontextmanager
 async def lifespan(application: FastAPI):
     settings = get_settings()
+    application.state.speech_slots = asyncio.Semaphore(settings.speech_max_concurrency)
     load_model(application, "road_risk", RoadRiskModel.load, settings.road_risk_model_path)
-    load_model(application, "road_forecast", RoadForecastModel.load, settings.road_forecast_model_path)
+    load_model(
+        application, "road_forecast", RoadForecastModel.load, settings.road_forecast_model_path
+    )
     load_model(application, "classifier", ComplaintClassifier.load, settings.model_path)
     application.state.urgency = None
     try:
