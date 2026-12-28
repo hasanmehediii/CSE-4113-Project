@@ -108,6 +108,11 @@ export const civicTranslations: Record<string, string> = {
     "ক্যামেরা এখনো চালু হচ্ছে। একটু পরে আবার চেষ্টা করুন।",
   "The photo could not be saved. Try again.":
     "ছবিটি সংরক্ষণ করা যায়নি। আবার চেষ্টা করুন।",
+  "Ready to upload": "আপলোডের জন্য প্রস্তুত",
+  "Uploading…": "আপলোড হচ্ছে…",
+  "Uploading photos…": "ছবি আপলোড হচ্ছে…",
+  Uploaded: "আপলোড হয়েছে",
+  "Upload failed — will retry": "আপলোড হয়নি — আবার চেষ্টা করা হবে",
   "Opening camera…": "ক্যামেরা চালু হচ্ছে…",
   "Photo limit reached": "সর্বোচ্চ সংখ্যক ছবি যোগ হয়েছে",
   "Take a photo now": "এখনই ছবি তুলুন",
