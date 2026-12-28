@@ -34,9 +34,10 @@ class InvalidResult(Exception):
 
 
 class Prediction(BaseModel):
-    predicted_category: str = Field(max_length=40)
+    # PostgreSQL rejects NUL bytes in text fields and would roll back the entire batch.
+    predicted_category: str = Field(max_length=40, pattern=r"^[^\x00]*$")
     confidence: float = Field(ge=0, le=1, allow_inf_nan=False)
-    model_version: str = Field(min_length=1, max_length=100)
+    model_version: str = Field(min_length=1, max_length=100, pattern=r"^[^\x00]+$")
 
 
 def predict(text):

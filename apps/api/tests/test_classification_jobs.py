@@ -81,9 +81,16 @@ def test_temporary_failure_then_success(jobs, error):
     [
         (lambda _: prediction("volcano"), "unknown_category"),
         (malformed, "invalid_response"),
+        (
+            lambda _: Prediction(
+                predicted_category="open_manhole", confidence=0.9, model_version="bad\x00version"
+            ),
+            "invalid_response",
+        ),
+        (lambda _: prediction("bad\x00category"), "invalid_response"),
         (raises(http_error(422)), "request_rejected"),
     ],
-    ids=["unknown-category", "malformed", "rejected"],
+    ids=["unknown-category", "malformed", "nul-version", "nul-category", "rejected"],
 )
 def test_invalid_results_fail_at_once_and_keep_the_fallback(jobs, caplog, predictor, reason):
     client, factory = jobs
