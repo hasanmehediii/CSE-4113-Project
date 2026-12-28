@@ -25,8 +25,10 @@ def compare(top=3):
         scores = model.predict_proba([job.features() for job, _ in examples])[:, 1]
         features = [features_type(**job.model_dump()) for job, _ in examples]
         rules = [score_urgency(job)["score"] for job in features]
-        hybrid = [score_urgency(job, float(prob))["score"]
-                  for job, prob in zip(features, scores, strict=True)]
+        hybrid = [
+            score_urgency(job, float(prob))["score"]
+            for job, prob in zip(features, scores, strict=True)
+        ]
         by_category = sorted(examples, key=lambda item: -item[0].severity)
         by_model = sorted(zip(scores, examples, strict=True), key=lambda item: -item[0])
         result[queue] = {

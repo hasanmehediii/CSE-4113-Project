@@ -13,6 +13,7 @@ Run: python -m app.ensure_road_risk_model
 The 60-minute road-forecast model follows the same rules (its data is the timestamped road
 history), but a failure there only prints a warning: the rest of the map works without it.
 """
+
 import subprocess
 import sys
 from pathlib import Path
@@ -27,7 +28,9 @@ def train(path: Path) -> None:
 
 
 def train_forecast(path: Path) -> None:
-    subprocess.run([sys.executable, "-m", "app.train_road_forecast", "--output", str(path)], check=True)
+    subprocess.run(
+        [sys.executable, "-m", "app.train_road_forecast", "--output", str(path)], check=True
+    )
 
 
 def ensure(path: Path, trainer=train, model=RoadRiskModel, name: str = "road-risk") -> str:
@@ -58,8 +61,10 @@ def ensure(path: Path, trainer=train, model=RoadRiskModel, name: str = "road-ris
 def ensure_forecast() -> None:
     path = get_settings().road_forecast_model_path
     try:
-        print(f"Road-forecast model: {ensure(path, train_forecast, RoadForecastModel, 'road-forecast')} ({path})",
-              flush=True)
+        print(
+            f"Road-forecast model: {ensure(path, train_forecast, RoadForecastModel, 'road-forecast')} ({path})",
+            flush=True,
+        )
     except Exception as error:  # noqa: BLE001 - optional feature: report it and start without it.
         print(f"Road-forecast model is not available: {error}", file=sys.stderr)
         print("Retrain explicitly with: uv run python -m app.train_road_forecast", file=sys.stderr)

@@ -51,20 +51,25 @@ def read_benchmark(path: Path = BENCHMARK) -> list[dict]:
             ids.add(identifier)
             texts.add(text)
             rows.append({"id": identifier, "text": text, "category": category, "tags": tags})
-    missing = [category for category in CATEGORIES if not any(r["category"] == category for r in rows)]
+    missing = [
+        category for category in CATEGORIES if not any(r["category"] == category for r in rows)
+    ]
     if missing:
         raise ValueError(f"The benchmark needs every category; missing {', '.join(missing)}.")
     return rows
 
 
-def check_independent(model: ComplaintClassifier, benchmark: Path, rows: list[dict],
-                      training: Path | Sequence[Path]):
+def check_independent(
+    model: ComplaintClassifier, benchmark: Path, rows: list[dict], training: Path | Sequence[Path]
+):
     """Refuse a benchmark that the model was trained on or that shares texts with its data."""
     training = [training] if isinstance(training, Path | str) else list(training)
     training = [Path(path) for path in training]
     trained_on = model.metadata.get("dataset_sha256")
     if trained_on == hashlib.sha256(benchmark.read_bytes()).hexdigest():
-        raise ValueError("The model was trained on the benchmark itself; retrain on the training data.")
+        raise ValueError(
+            "The model was trained on the benchmark itself; retrain on the training data."
+        )
     if trained_on != datasets_hash(training):
         raise ValueError(
             f"The model was trained on {model.metadata.get('dataset')!r}, not "
@@ -83,39 +88,64 @@ def evaluate(model: ComplaintClassifier, rows: list[dict]) -> dict:
     predicted = [prediction["predicted_category"] for prediction in predictions]
     by_tag = {}
     for tag in TAGS:
-        hits = [e == p for row, e, p in zip(rows, expected, predicted, strict=True) if tag in row["tags"]]
-        by_tag[tag] = {"examples": len(hits), "correct": sum(hits),
-                       "accuracy": round(sum(hits) / len(hits), 4) if hits else None}
+        hits = [
+            e == p
+            for row, e, p in zip(rows, expected, predicted, strict=True)
+            if tag in row["tags"]
+        ]
+        by_tag[tag] = {
+            "examples": len(hits),
+            "correct": sum(hits),
+            "accuracy": round(sum(hits) / len(hits), 4) if hits else None,
+        }
     errors = [
-        {"id": row["id"], "text": row["text"], "tags": row["tags"], "expected": e, "predicted": p,
-         "confidence": round(prediction["confidence"], 4)}
-        for row, e, p, prediction in zip(rows, expected, predicted, predictions, strict=True) if e != p
+        {
+            "id": row["id"],
+            "text": row["text"],
+            "tags": row["tags"],
+            "expected": e,
+            "predicted": p,
+            "confidence": round(prediction["confidence"], 4),
+        }
+        for row, e, p, prediction in zip(rows, expected, predicted, predictions, strict=True)
+        if e != p
     ]
     confusions = Counter((error["expected"], error["predicted"]) for error in errors)
     return {
         "examples": len(rows),
         "class_counts": dict(Counter(expected)),
         "accuracy": round(accuracy_score(expected, predicted), 4),
-        "macro_f1": round(f1_score(expected, predicted, labels=list(CATEGORIES), average="macro",
-                                   zero_division=0), 4),
+        "macro_f1": round(
+            f1_score(
+                expected, predicted, labels=list(CATEGORIES), average="macro", zero_division=0
+            ),
+            4,
+        ),
         "per_class": {
-            category: {key: int(value) if key == "support" else round(value, 4)
-                       for key, value in scores.items()}
+            category: {
+                key: int(value) if key == "support" else round(value, 4)
+                for key, value in scores.items()
+            }
             for category, scores in classification_report(
                 expected, predicted, labels=list(CATEGORIES), output_dict=True, zero_division=0
-            ).items() if category in CATEGORIES
+            ).items()
+            if category in CATEGORIES
         },
         "confusion_matrix_labels": list(CATEGORIES),
         "confusion_matrix": confusion_matrix(expected, predicted, labels=list(CATEGORIES)).tolist(),
         "by_tag": by_tag,
-        "common_confusions": [{"expected": e, "predicted": p, "count": n}
-                              for (e, p), n in confusions.most_common()],
+        "common_confusions": [
+            {"expected": e, "predicted": p, "count": n} for (e, p), n in confusions.most_common()
+        ],
         "errors": errors,
     }
 
 
-def run(model_path: Path, benchmark: Path = BENCHMARK,
-        training: Path | Sequence[Path] = DEFAULT_DATASETS) -> dict:
+def run(
+    model_path: Path,
+    benchmark: Path = BENCHMARK,
+    training: Path | Sequence[Path] = DEFAULT_DATASETS,
+) -> dict:
     model = ComplaintClassifier.load(model_path)
     rows = read_benchmark(benchmark)
     check_independent(model, benchmark, rows, training)
@@ -139,9 +169,13 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--model", type=Path, default=get_settings().model_path)
     parser.add_argument("--benchmark", type=Path, default=BENCHMARK)
-    parser.add_argument("--training-dataset", type=Path, action="append",
-                        help="a CSV the model was trained on, to check for overlap; repeat for "
-                             "several (default: the bundled training datasets)")
+    parser.add_argument(
+        "--training-dataset",
+        type=Path,
+        action="append",
+        help="a CSV the model was trained on, to check for overlap; repeat for "
+        "several (default: the bundled training datasets)",
+    )
     parser.add_argument("--output", type=Path, help="also write the report as JSON")
     args = parser.parse_args()
     if not args.model.is_file():
@@ -152,17 +186,22 @@ def main() -> None:
         parser.exit(1, f"Evaluation failed: {error}\n")
     if args.output:
         args.output.parent.mkdir(parents=True, exist_ok=True)
-        args.output.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n",
-                               encoding="utf-8", newline="\n")
+        args.output.write_text(
+            json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n"
+        )
     print(f"Model {report['model_version']} on {report['examples']} benchmark complaints")
     print(f"Accuracy {report['accuracy']:.3f}, macro F1 {report['macro_f1']:.3f}")
     for category, scores in report["per_class"].items():
-        print(f"  {category:<24} precision {scores['precision']:.3f}  recall {scores['recall']:.3f}"
-              f"  support {scores['support']}")
+        print(
+            f"  {category:<24} precision {scores['precision']:.3f}  recall {scores['recall']:.3f}"
+            f"  support {scores['support']}"
+        )
     for tag, scores in report["by_tag"].items():
         print(f"  tag {tag:<12} {scores['correct']}/{scores['examples']} correct")
-    for error in report["errors"]:
-        print(f"  {error['id']}: {error['expected']} -> {error['predicted']} ({error['confidence']:.2f})")
+    for mistake in report["errors"]:
+        print(
+            f"  {mistake['id']}: {mistake['expected']} -> {mistake['predicted']} ({mistake['confidence']:.2f})"
+        )
 
 
 if __name__ == "__main__":

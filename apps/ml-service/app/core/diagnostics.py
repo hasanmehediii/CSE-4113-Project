@@ -3,6 +3,7 @@
 Startup never overwrites an existing artifact, so "train a model" is the wrong advice
 when a file exists but is corrupt or incompatible; the reason tells the two apart.
 """
+
 from pathlib import Path
 
 from fastapi import HTTPException, Request
@@ -22,10 +23,14 @@ def describe_load_failure(kind: str, path: Path, error: Exception) -> str:
     if isinstance(error, ValueError):
         reason = f"{path.name} is incompatible: {str(error).rstrip('.')}."
     else:
-        reason = (f"{path.name} could not be read ({type(error).__name__}); "
-                  "it may be corrupt or not produced by this service.")
-    return (f"{name} unavailable: {reason} Retrain explicitly with {command} "
-            "(startup never replaces an existing file), then restart the ML service.")
+        reason = (
+            f"{path.name} could not be read ({type(error).__name__}); "
+            "it may be corrupt or not produced by this service."
+        )
+    return (
+        f"{name} unavailable: {reason} Retrain explicitly with {command} "
+        "(startup never replaces an existing file), then restart the ML service."
+    )
 
 
 def require_model(request: Request, kind: str):
@@ -33,6 +38,7 @@ def require_model(request: Request, kind: str):
     if model is None:
         name, command = MODELS[kind]
         detail = getattr(request.app.state, f"{kind}_error", None) or (
-            f"{name} unavailable. Run {command}, then restart the ML service.")
+            f"{name} unavailable. Run {command}, then restart the ML service."
+        )
         raise HTTPException(503, detail)
     return model

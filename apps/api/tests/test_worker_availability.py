@@ -26,7 +26,9 @@ def _set_clock(monkeypatch, ts: int):
     monkeypatch.setattr(avail_service, "now", lambda: ts)
 
 
-def _create_incidents(factory, author_id: str, count: int, created_at: int, *, grouped: bool = False):
+def _create_incidents(
+    factory, author_id: str, count: int, created_at: int, *, grouped: bool = False
+):
     with factory() as db:
         root_id = None
         for idx in range(count):
@@ -115,7 +117,9 @@ def test_daytime_boundaries_0815_0845_overnight_and_reset(avail_env, monkeypatch
         == 200
     )
     with factory() as db:
-        assert db.get(WorkerAvailability, worker_a).unavailable_since == dhaka_ts(2026, 12, 14, 8, 15)
+        assert db.get(WorkerAvailability, worker_a).unavailable_since == dhaka_ts(
+            2026, 12, 14, 8, 15
+        )
 
     # Worker B opts out at 08:45.
     _set_clock(monkeypatch, dhaka_ts(2026, 12, 14, 8, 45))
@@ -247,9 +251,7 @@ def test_demand_threshold_grouped_reports_and_stale_gps(avail_env, monkeypatch):
     # Now make Worker B explicitly unavailable at 08:00, and test grouped reports vs threshold.
     with factory() as db:
         db.execute(
-            update(WorkerLocation)
-            .where(WorkerLocation.user_id == worker_b)
-            .values(available=False)
+            update(WorkerLocation).where(WorkerLocation.user_id == worker_b).values(available=False)
         )
         db.execute(
             update(WorkerAvailability)

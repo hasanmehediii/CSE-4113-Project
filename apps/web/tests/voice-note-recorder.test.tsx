@@ -14,8 +14,14 @@ let changePreference: typeof import("../src/lib/preferences").changePreference;
 
 const originalFetch = globalThis.fetch;
 const originalBlob = globalThis.Blob;
-const originalMediaRecorder = Object.getOwnPropertyDescriptor(globalThis, "MediaRecorder");
-const originalMediaDevices = Object.getOwnPropertyDescriptor(navigator, "mediaDevices");
+const originalMediaRecorder = Object.getOwnPropertyDescriptor(
+  globalThis,
+  "MediaRecorder",
+);
+const originalMediaDevices = Object.getOwnPropertyDescriptor(
+  navigator,
+  "mediaDevices",
+);
 const originalCreateObjectURL = URL.createObjectURL;
 const originalRevokeObjectURL = URL.revokeObjectURL;
 
@@ -29,7 +35,10 @@ let uploads: string[] = [];
 function deferred<T>() {
   let resolve!: (value: T) => void;
   let reject!: (reason?: unknown) => void;
-  const promise = new Promise<T>((res, rej) => { resolve = res; reject = rej; });
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
   return { promise, resolve, reject };
 }
 
@@ -71,16 +80,21 @@ class FakeRecorder {
   stop() {
     if (this.state !== "recording") return;
     this.state = "inactive";
-    this.ondataavailable?.({ data: new globalThis.Blob(["audio-bytes"], { type: this.mimeType }) });
+    this.ondataavailable?.({
+      data: new globalThis.Blob(["audio-bytes"], { type: this.mimeType }),
+    });
     this.onstop?.();
   }
 }
 
 before(async () => {
-  dom = new JSDOM("<!doctype html><html lang='en' data-theme='light'><body><div id='root'></div></body></html>", {
-    url: "http://localhost:3000",
-    pretendToBeVisual: true,
-  });
+  dom = new JSDOM(
+    "<!doctype html><html lang='en' data-theme='light'><body><div id='root'></div></body></html>",
+    {
+      url: "http://localhost:3000",
+      pretendToBeVisual: true,
+    },
+  );
   const window = dom.window;
   Object.assign(globalThis, {
     window,
@@ -96,7 +110,10 @@ before(async () => {
     cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
     IS_REACT_ACT_ENVIRONMENT: true,
   });
-  Object.defineProperty(globalThis, "navigator", { value: window.navigator, configurable: true });
+  Object.defineProperty(globalThis, "navigator", {
+    value: window.navigator,
+    configurable: true,
+  });
   const matchMedia = (query: string) => ({
     matches: false,
     media: query,
@@ -105,7 +122,9 @@ before(async () => {
     removeListener() {},
     addEventListener() {},
     removeEventListener() {},
-    dispatchEvent() { return false; },
+    dispatchEvent() {
+      return false;
+    },
   });
   window.matchMedia = matchMedia;
   Object.assign(globalThis, { matchMedia });
@@ -116,10 +135,20 @@ before(async () => {
   globalThis.fetch = async (input) => {
     const url = new URL(String(input));
     if (url.pathname.endsWith("/auth/me")) {
-      return new Response(JSON.stringify({ id: "u-1", name: "User", role: "citizen", email_verified: true }), { status: 200 });
+      return new Response(
+        JSON.stringify({
+          id: "u-1",
+          name: "User",
+          role: "citizen",
+          email_verified: true,
+        }),
+        { status: 200 },
+      );
     }
     if (url.pathname.endsWith("/auth/csrf")) {
-      return new Response(JSON.stringify({ csrf_token: "csrf-1" }), { status: 200 });
+      return new Response(JSON.stringify({ csrf_token: "csrf-1" }), {
+        status: 200,
+      });
     }
     if (url.pathname.endsWith("/media/voice")) {
       uploads.push(`voice${url.search}`);
@@ -133,7 +162,9 @@ before(async () => {
 
   ({ createRoot } = await import("react-dom/client"));
   ({ Providers } = await import("../src/components/Providers"));
-  ({ default: VoiceNoteRecorder, VOICE_NOTE_SECONDS } = await import("../src/components/VoiceNoteRecorder"));
+  ({ default: VoiceNoteRecorder, VOICE_NOTE_SECONDS } = await import(
+    "../src/components/VoiceNoteRecorder"
+  ));
   ({ changePreference } = await import("../src/lib/preferences"));
 });
 
@@ -149,9 +180,11 @@ afterEach(async () => {
     transcript: "Blocked drain near Mirpur 10",
     transcription_error: null,
   };
-  if (originalMediaRecorder) Object.defineProperty(globalThis, "MediaRecorder", originalMediaRecorder);
+  if (originalMediaRecorder)
+    Object.defineProperty(globalThis, "MediaRecorder", originalMediaRecorder);
   else delete (globalThis as Record<string, unknown>).MediaRecorder;
-  if (originalMediaDevices) Object.defineProperty(navigator, "mediaDevices", originalMediaDevices);
+  if (originalMediaDevices)
+    Object.defineProperty(navigator, "mediaDevices", originalMediaDevices);
   else delete (navigator as unknown as Record<string, unknown>).mediaDevices;
   changePreference("language", "en");
   localStorage.clear();
@@ -183,7 +216,7 @@ async function mountRecorder(options?: {
       </Providers>
     );
     root.render(options?.strict ? <StrictMode>{node}</StrictMode> : node);
-    await new Promise(resolve => setTimeout(resolve, 20));
+    await new Promise((resolve) => setTimeout(resolve, 20));
   });
 }
 
@@ -193,7 +226,10 @@ test("rapid double clicks while microphone permission is pending trigger only on
   let calls = 0;
   const busyStates: boolean[] = [];
 
-  Object.defineProperty(globalThis, "MediaRecorder", { configurable: true, value: FakeRecorder });
+  Object.defineProperty(globalThis, "MediaRecorder", {
+    configurable: true,
+    value: FakeRecorder,
+  });
   Object.defineProperty(navigator, "mediaDevices", {
     configurable: true,
     value: {
@@ -204,36 +240,56 @@ test("rapid double clicks while microphone permission is pending trigger only on
     },
   });
 
-  await mountRecorder({ onBusy: busy => busyStates.push(busy), strict: true });
-  const startBtn = document.querySelector<HTMLButtonElement>(".voice-note-start")!;
+  await mountRecorder({
+    onBusy: (busy) => busyStates.push(busy),
+    strict: true,
+  });
+  const startBtn =
+    document.querySelector<HTMLButtonElement>(".voice-note-start")!;
 
   await act(async () => {
     startBtn.click();
     startBtn.click();
-    await new Promise(resolve => setTimeout(resolve, 10));
+    await new Promise((resolve) => setTimeout(resolve, 10));
   });
 
   assert.equal(calls, 1);
-  assert.equal(document.querySelector(".voice-note")?.getAttribute("data-phase"), "requesting");
+  assert.equal(
+    document.querySelector(".voice-note")?.getAttribute("data-phase"),
+    "requesting",
+  );
   assert.equal(startBtn.disabled, true);
   assert.equal(startBtn.getAttribute("aria-busy"), "true");
   assert.ok(startBtn.textContent?.includes("Requesting microphone…"));
-  assert.ok(document.querySelector('[role="status"]')?.textContent?.includes("Waiting for microphone permission…"));
+  assert.ok(
+    document
+      .querySelector('[role="status"]')
+      ?.textContent?.includes("Waiting for microphone permission…"),
+  );
   assert.equal(busyStates.at(-1), true);
 
   await act(async () => {
     changePreference("language", "bn");
-    await new Promise(resolve => setTimeout(resolve, 10));
+    await new Promise((resolve) => setTimeout(resolve, 10));
   });
-  assert.ok(startBtn.textContent?.includes("মাইক্রোফোনের অনুমতি চাওয়া হচ্ছে…"));
-  assert.ok(document.querySelector('[role="status"]')?.textContent?.includes("মাইক্রোফোন অনুমতির জন্য অপেক্ষা করা হচ্ছে…"));
+  assert.ok(
+    startBtn.textContent?.includes("মাইক্রোফোনের অনুমতি চাওয়া হচ্ছে…"),
+  );
+  assert.ok(
+    document
+      .querySelector('[role="status"]')
+      ?.textContent?.includes("মাইক্রোফোন অনুমতির জন্য অপেক্ষা করা হচ্ছে…"),
+  );
 
   await act(async () => {
     pending.resolve(makeStream(stopped, "mic"));
-    await new Promise(resolve => setTimeout(resolve, 20));
+    await new Promise((resolve) => setTimeout(resolve, 20));
   });
 
-  assert.equal(document.querySelector(".voice-note")?.getAttribute("data-phase"), "recording");
+  assert.equal(
+    document.querySelector(".voice-note")?.getAttribute("data-phase"),
+    "recording",
+  );
   assert.equal(FakeRecorder.instances.length, 1);
   assert.deepEqual(stopped, []);
 });
@@ -242,7 +298,10 @@ test("unmounting while microphone permission is pending stops late stream tracks
   const pending = deferred<MediaStream>();
   const stopped: string[] = [];
 
-  Object.defineProperty(globalThis, "MediaRecorder", { configurable: true, value: FakeRecorder });
+  Object.defineProperty(globalThis, "MediaRecorder", {
+    configurable: true,
+    value: FakeRecorder,
+  });
   Object.defineProperty(navigator, "mediaDevices", {
     configurable: true,
     value: { getUserMedia: () => pending.promise },
@@ -251,10 +310,13 @@ test("unmounting while microphone permission is pending stops late stream tracks
   await mountRecorder();
   await act(async () => {
     document.querySelector<HTMLButtonElement>(".voice-note-start")!.click();
-    await new Promise(resolve => setTimeout(resolve, 10));
+    await new Promise((resolve) => setTimeout(resolve, 10));
   });
 
-  assert.equal(document.querySelector(".voice-note")?.getAttribute("data-phase"), "requesting");
+  assert.equal(
+    document.querySelector(".voice-note")?.getAttribute("data-phase"),
+    "requesting",
+  );
 
   await act(async () => {
     root!.unmount();
@@ -263,7 +325,7 @@ test("unmounting while microphone permission is pending stops late stream tracks
 
   await act(async () => {
     pending.resolve(makeStream(stopped, "late"));
-    await new Promise(resolve => setTimeout(resolve, 20));
+    await new Promise((resolve) => setTimeout(resolve, 20));
   });
 
   assert.deepEqual(stopped, ["late:1", "late:2"]);
@@ -274,7 +336,10 @@ test("recorder initialization failure releases stream, clears pending state, sho
   const stopped: string[] = [];
   let attempt = 0;
 
-  Object.defineProperty(globalThis, "MediaRecorder", { configurable: true, value: FakeRecorder });
+  Object.defineProperty(globalThis, "MediaRecorder", {
+    configurable: true,
+    value: FakeRecorder,
+  });
   Object.defineProperty(navigator, "mediaDevices", {
     configurable: true,
     value: {
@@ -290,28 +355,45 @@ test("recorder initialization failure releases stream, clears pending state, sho
 
   await act(async () => {
     document.querySelector<HTMLButtonElement>(".voice-note-start")!.click();
-    await new Promise(resolve => setTimeout(resolve, 20));
+    await new Promise((resolve) => setTimeout(resolve, 20));
   });
 
-  assert.equal(document.querySelector(".voice-note")?.getAttribute("data-phase"), "idle");
+  assert.equal(
+    document.querySelector(".voice-note")?.getAttribute("data-phase"),
+    "idle",
+  );
   assert.deepEqual(stopped, ["attempt1:1", "attempt1:2"]);
-  assert.ok(document.querySelector('[role="alert"]')?.textContent?.includes("Could not start voice recording."));
-  assert.equal(document.querySelector<HTMLButtonElement>(".voice-note-start")!.disabled, false);
+  assert.ok(
+    document
+      .querySelector('[role="alert"]')
+      ?.textContent?.includes("Could not start voice recording."),
+  );
+  assert.equal(
+    document.querySelector<HTMLButtonElement>(".voice-note-start")!.disabled,
+    false,
+  );
 
   await act(async () => {
     changePreference("language", "bn");
-    await new Promise(resolve => setTimeout(resolve, 10));
+    await new Promise((resolve) => setTimeout(resolve, 10));
   });
-  assert.ok(document.querySelector('[role="alert"]')?.textContent?.includes("ভয়েস রেকর্ডিং শুরু করা যায়নি।"));
+  assert.ok(
+    document
+      .querySelector('[role="alert"]')
+      ?.textContent?.includes("ভয়েস রেকর্ডিং শুরু করা যায়নি।"),
+  );
 
   FakeRecorder.throwOnConstruct = false;
   await act(async () => {
     document.querySelector<HTMLButtonElement>(".voice-note-start")!.click();
-    await new Promise(resolve => setTimeout(resolve, 20));
+    await new Promise((resolve) => setTimeout(resolve, 20));
   });
 
   assert.equal(document.querySelector('[role="alert"]'), null);
-  assert.equal(document.querySelector(".voice-note")?.getAttribute("data-phase"), "recording");
+  assert.equal(
+    document.querySelector(".voice-note")?.getAttribute("data-phase"),
+    "recording",
+  );
   assert.equal(FakeRecorder.instances.length, 1);
 });
 
@@ -336,49 +418,68 @@ test("recorder start failure cleans up stream and a subsequent successful record
   }) as typeof clearInterval;
 
   try {
-    Object.defineProperty(globalThis, "MediaRecorder", { configurable: true, value: FakeRecorder });
+    Object.defineProperty(globalThis, "MediaRecorder", {
+      configurable: true,
+      value: FakeRecorder,
+    });
     Object.defineProperty(navigator, "mediaDevices", {
       configurable: true,
-      value: { async getUserMedia() { return makeStream(stopped, "rec"); } },
+      value: {
+        async getUserMedia() {
+          return makeStream(stopped, "rec");
+        },
+      },
     });
 
     FakeRecorder.throwOnStart = true;
     await mountRecorder({
-      onRecording: url => recordings.push(url),
-      onTranscript: text => transcripts.push(text),
+      onRecording: (url) => recordings.push(url),
+      onTranscript: (text) => transcripts.push(text),
     });
 
     await act(async () => {
       document.querySelector<HTMLButtonElement>(".voice-note-start")!.click();
-      await new Promise(resolve => setTimeout(resolve, 20));
+      await new Promise((resolve) => setTimeout(resolve, 20));
     });
-    assert.equal(document.querySelector(".voice-note")?.getAttribute("data-phase"), "idle");
+    assert.equal(
+      document.querySelector(".voice-note")?.getAttribute("data-phase"),
+      "idle",
+    );
     assert.equal(stopped.length, 2);
 
     FakeRecorder.throwOnStart = false;
     await act(async () => {
       document.querySelector<HTMLButtonElement>(".voice-note-start")!.click();
-      await new Promise(resolve => setTimeout(resolve, 20));
+      await new Promise((resolve) => setTimeout(resolve, 20));
     });
-    assert.equal(document.querySelector(".voice-note")?.getAttribute("data-phase"), "recording");
+    assert.equal(
+      document.querySelector(".voice-note")?.getAttribute("data-phase"),
+      "recording",
+    );
     assert.ok(intervalCallback);
 
     await act(async () => {
       for (let tick = 0; tick < VOICE_NOTE_SECONDS; tick += 1) {
         intervalCallback?.();
       }
-      await new Promise(resolve => setTimeout(resolve, 40));
+      await new Promise((resolve) => setTimeout(resolve, 40));
     });
 
     assert.ok(clearedIntervals >= 1);
     assert.equal(stopped.length, 4);
-    assert.deepEqual(uploads, ["voice?language=en"], `phase=${document.querySelector(".voice-note")?.getAttribute("data-phase")} alert=${document.querySelector('[role="alert"]')?.textContent}`);
+    assert.deepEqual(
+      uploads,
+      ["voice?language=en"],
+      `phase=${document.querySelector(".voice-note")?.getAttribute("data-phase")} alert=${document.querySelector('[role="alert"]')?.textContent}`,
+    );
     assert.equal(recordings.at(-1), "/media/test-voice.webm");
     assert.deepEqual(transcripts, ["Blocked drain near Mirpur 10"]);
-    assert.equal(document.querySelector(".voice-note")?.getAttribute("data-phase"), "ready");
+    assert.equal(
+      document.querySelector(".voice-note")?.getAttribute("data-phase"),
+      "ready",
+    );
   } finally {
     globalThis.setInterval = originalSetInterval;
     globalThis.clearInterval = originalClearInterval;
   }
 });
-

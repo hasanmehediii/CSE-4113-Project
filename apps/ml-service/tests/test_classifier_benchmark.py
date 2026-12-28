@@ -59,17 +59,23 @@ def test_the_evaluator_reports_macro_f1_per_category_scores_and_a_confusion_matr
 
 def test_a_benchmark_shared_with_training_is_refused(model_path, tmp_path):
     leaked_text = read_dataset(DEFAULT_DATASET)[0][0]
-    rows = [(f"x{i}", f"নতুন অভিযোগ {category}", category, "standard")
-            for i, category in enumerate(CATEGORIES)]
-    leaked = write_benchmark(tmp_path / "leaked.csv", [*rows, ("leak", leaked_text, "other", "standard")])
+    rows = [
+        (f"x{i}", f"নতুন অভিযোগ {category}", category, "standard")
+        for i, category in enumerate(CATEGORIES)
+    ]
+    leaked = write_benchmark(
+        tmp_path / "leaked.csv", [*rows, ("leak", leaked_text, "other", "standard")]
+    )
     with pytest.raises(ValueError, match="leak"):
         bench.run(model_path, leaked)
     clean = write_benchmark(tmp_path / "clean.csv", rows)
     with pytest.raises(ValueError, match="--training-dataset"):
         bench.run(model_path, clean, training=clean)
     model = ComplaintClassifier.load(model_path)
-    model.metadata = {**model.metadata, "dataset_sha256": hashlib.sha256(
-        clean.read_bytes()).hexdigest()}
+    model.metadata = {
+        **model.metadata,
+        "dataset_sha256": hashlib.sha256(clean.read_bytes()).hexdigest(),
+    }
     with pytest.raises(ValueError, match="trained on the benchmark"):
         bench.check_independent(model, clean, bench.read_benchmark(clean), DEFAULT_DATASET)
 
@@ -81,25 +87,32 @@ def test_training_refuses_benchmark_texts(tmp_path):
     with path.open("w", encoding="utf-8", newline="") as output:
         writer = csv.writer(output)
         writer.writerow(["id", "text_bn", "category"])
-        writer.writerows((i, text, label) for i, (text, label) in enumerate(zip(texts, labels, strict=True)))
+        writer.writerows(
+            (i, text, label) for i, (text, label) in enumerate(zip(texts, labels, strict=True))
+        )
         writer.writerow(("held", held_out["text"], held_out["category"]))
     with pytest.raises(ValueError, match="held-out benchmark"):
         train(path, tmp_path / "model.joblib")
     assert not (tmp_path / "model.joblib").exists()
 
 
-@pytest.mark.parametrize("row, message", [
-    (("a", "অভিযোগ", "other", "slang"), "tags"),
-    (("a", "অভিযোগ", "other", ""), "tags"),
-    (("a", "অভিযোগ", "unknown", "standard"), "unknown category"),
-    (("a", " ", "other", "standard"), "text_bn"),
-])
+@pytest.mark.parametrize(
+    "row, message",
+    [
+        (("a", "অভিযোগ", "other", "slang"), "tags"),
+        (("a", "অভিযোগ", "other", ""), "tags"),
+        (("a", "অভিযোগ", "unknown", "standard"), "unknown category"),
+        (("a", " ", "other", "standard"), "text_bn"),
+    ],
+)
 def test_bad_benchmark_rows_are_rejected(tmp_path, row, message):
     with pytest.raises(ValueError, match=message):
         bench.read_benchmark(write_benchmark(tmp_path / "bad.csv", [row]))
 
 
 def test_a_benchmark_missing_a_category_is_rejected(tmp_path):
-    rows = [(str(i), f"অভিযোগ {i}", category, "standard") for i, category in enumerate(CATEGORIES[:-1])]
+    rows = [
+        (str(i), f"অভিযোগ {i}", category, "standard") for i, category in enumerate(CATEGORIES[:-1])
+    ]
     with pytest.raises(ValueError, match="missing other"):
         bench.read_benchmark(write_benchmark(tmp_path / "five.csv", rows))

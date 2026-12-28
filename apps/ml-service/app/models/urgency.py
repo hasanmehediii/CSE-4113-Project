@@ -21,8 +21,14 @@ class UrgencyJob(BaseModel):
     waiting_hours: int = Field(ge=0)
 
     def features(self):
-        return [self.severity, min(self.reporters, 9), min(self.recent_road_reporters, 9),
-                min(self.other_open_incidents, 5), int(self.verified), min(self.waiting_hours, 24)]
+        return [
+            self.severity,
+            min(self.reporters, 9),
+            min(self.recent_road_reporters, 9),
+            min(self.other_open_incidents, 5),
+            int(self.verified),
+            min(self.waiting_hours, 24),
+        ]
 
 
 def load_examples(path=DEMO_DATA):
@@ -34,6 +40,10 @@ def load_examples(path=DEMO_DATA):
 
 
 def train_urgency_model():
-    examples = [(job.features(), label) for queue, job, label in load_examples() if queue == "train"]
+    examples = [
+        (job.features(), label) for queue, job, label in load_examples() if queue == "train"
+    ]
     features, labels = zip(*examples, strict=True)
-    return make_pipeline(StandardScaler(), LogisticRegression(random_state=22)).fit(features, labels)
+    return make_pipeline(StandardScaler(), LogisticRegression(random_state=22)).fit(
+        features, labels
+    )
