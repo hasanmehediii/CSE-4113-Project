@@ -11,6 +11,16 @@ Run `uv run pytest` in this directory for tests.
 
 HTML service overview and live process health: http://localhost:8000/.
 Swagger UI: http://localhost:8000/docs. Liveness JSON: `/health` and `/api/v1/health`.
+Readiness JSON: `/ready` and `/api/v1/ready` (returns `200` when both PostgreSQL and Redis respond within `READINESS_TIMEOUT_SECONDS`, default `2.0s`, or `503` without exposing connection details).
+
+### Dependency readiness and independent degradation
+- **Required for API readiness (`/ready` -> `503` when down):**
+  - **PostgreSQL:** backs authentication sessions, complaints, votes, assignments, notifications, and outbox transactions.
+  - **Redis:** backs rate-limit leaky buckets (`503` on auth and rate-limited mutations when unavailable).
+- **Can degrade independently (do not fail `/ready`):**
+  - **MongoDB (`project-events` worker):** outbox events remain durable in PostgreSQL and catch up automatically when MongoDB recovers.
+  - **ML Service (`classify-reports` worker, road forecasts, voice transcription):** complaints still submit and use rule-based category priority while classification jobs retry with bounded backoff; voice complaints retain text fallback.
+  - **SMTP / Mailpit:** non-blocking email delivery degrades independently of core read/write API readiness.
 Configuration is in `app/core/config.py` and reads the root `.env`.
 CORS permits the local Next.js app on port 3000 by default.
 

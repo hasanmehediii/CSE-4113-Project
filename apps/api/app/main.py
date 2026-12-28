@@ -1,14 +1,15 @@
 import mimetypes
 from pathlib import Path
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.api.v1.router import router
 from app.core.config import get_settings
 from app.core.rate_limit import get_limiter
+from app.core.readiness import readiness_response
 
 settings = get_settings()
 app = FastAPI(
@@ -26,7 +27,12 @@ app.add_middleware(
 )
 app.include_router(router)
 # Serve recorded voice notes as audio so browsers can play them.
-for extension, media_type in ((".webm", "audio/webm"), (".ogg", "audio/ogg"), (".m4a", "audio/mp4"), (".wav", "audio/wav")):
+for extension, media_type in (
+    (".webm", "audio/webm"),
+    (".ogg", "audio/ogg"),
+    (".m4a", "audio/mp4"),
+    (".wav", "audio/wav"),
+):
     mimetypes.add_type(media_type, extension)
 app.mount("/media", StaticFiles(directory=settings.media_directory, check_dir=False), name="media")
 
@@ -45,8 +51,14 @@ async def auth_response_headers(request, call_next):
 
 @app.get("/health", tags=["Health"])
 def health() -> dict[str, str]:
-    """Process liveness only; database and queue checks will be added with those services."""
+    """Process liveness only; use /ready for PostgreSQL and Redis dependency checks."""
     return {"status": "ok", "service": "dubsibhai-api"}
+
+
+@app.get("/ready", tags=["Health"])
+def ready(request: Request) -> JSONResponse:
+    """Readiness probe verifying PostgreSQL and Redis connectivity within short deadlines."""
+    return readiness_response(request)
 
 
 @app.get("/", include_in_schema=False)

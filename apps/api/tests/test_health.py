@@ -1,8 +1,31 @@
 from fastapi.testclient import TestClient
+from redis.exceptions import ConnectionError as RedisConnectionError
+from sqlalchemy import create_engine
+from sqlalchemy.exc import OperationalError
+from sqlalchemy.orm import sessionmaker
 
+from app.core import readiness
 from app.main import app
 
 client = TestClient(app)
+
+
+class _FakeRedis:
+    def __init__(
+        self, *, healthy: bool = True, error_msg: str = "redis://secret-host:6379/0 refused"
+    ):
+        self.healthy = healthy
+        self.error_msg = error_msg
+
+    def ping(self) -> bool:
+        if not self.healthy:
+            raise RedisConnectionError(self.error_msg)
+        return True
+
+
+class _FakeLimiter:
+    def __init__(self, redis_client):
+        self.redis = redis_client
 
 
 def test_health_routes():
@@ -10,6 +33,77 @@ def test_health_routes():
         response = client.get(path)
         assert response.status_code == 200
         assert response.json() == {"status": "ok", "service": "dubsibhai-api"}
+
+
+def test_ready_routes_succeed_fail_and_recover_without_leaking_details(monkeypatch):
+    engine = create_engine("sqlite:///:memory:")
+    healthy_factory = sessionmaker(engine, expire_on_commit=False)
+
+    class _FailingSession:
+        def __enter__(self):
+            raise OperationalError(
+                "SELECT 1",
+                {},
+                Exception("postgresql://dubsibhai:super-secret@db.internal:5432/dubsibhai"),
+            )
+
+        def __exit__(self, exc_type, exc, tb):
+            return False
+
+    fake_redis = _FakeRedis(healthy=True)
+    monkeypatch.setattr(app.state, "limiter", _FakeLimiter(fake_redis))
+    monkeypatch.setattr(readiness, "session_factory", lambda: healthy_factory)
+
+    # 1. Both PostgreSQL and Redis healthy -> 200 ready on both /ready and /api/v1/ready.
+    for path in ("/ready", "/api/v1/ready"):
+        response = client.get(path)
+        assert response.status_code == 200
+        assert response.headers.get("cache-control") == "no-store"
+        assert response.json() == {
+            "status": "ready",
+            "service": "dubsibhai-api",
+            "checks": {"database": "ok", "redis": "ok"},
+        }
+
+    # 2. Disconnect database -> /ready returns 503 without leaking DSN/password; /health stays 200.
+    monkeypatch.setattr(readiness, "session_factory", lambda: _FailingSession)
+    for path in ("/ready", "/api/v1/ready"):
+        response = client.get(path)
+        assert response.status_code == 503
+        assert response.json() == {
+            "status": "not_ready",
+            "service": "dubsibhai-api",
+            "checks": {"database": "unavailable", "redis": "ok"},
+        }
+        assert "super-secret" not in response.text
+        assert "db.internal" not in response.text
+    assert client.get("/health").status_code == 200
+
+    # 3. Reconnect database, disconnect Redis -> /ready returns 503 without leaking Redis host; /health stays 200.
+    monkeypatch.setattr(readiness, "session_factory", lambda: healthy_factory)
+    fake_redis.healthy = False
+    for path in ("/ready", "/api/v1/ready"):
+        response = client.get(path)
+        assert response.status_code == 503
+        assert response.json() == {
+            "status": "not_ready",
+            "service": "dubsibhai-api",
+            "checks": {"database": "ok", "redis": "unavailable"},
+        }
+        assert "secret-host" not in response.text
+        assert "6379" not in response.text
+    assert client.get("/health").status_code == 200
+
+    # 4. Reconnect Redis -> /ready recovers to 200.
+    fake_redis.healthy = True
+    response = client.get("/ready")
+    assert response.status_code == 200
+    assert response.json() == {
+        "status": "ready",
+        "service": "dubsibhai-api",
+        "checks": {"database": "ok", "redis": "ok"},
+    }
+    engine.dispose()
 
 
 def test_openapi():
