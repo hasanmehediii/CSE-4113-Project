@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useCivicLocale } from "@/hooks/useCivicLocale";
-import { uploadVoiceNote } from "@/lib/api-client";
+import { ApiError, uploadVoiceNote } from "@/lib/api-client";
 import { message } from "@/lib/civic";
 
 export const VOICE_NOTE_SECONDS = 120;
@@ -23,7 +23,24 @@ type Props = {
   onBusy?: (busy: boolean) => void;
 };
 
-type Phase = "idle" | "requesting" | "recording" | "transcribing" | "ready";
+type Phase =
+  | "idle"
+  | "requesting"
+  | "recording"
+  | "transcribing"
+  | "retry"
+  | "ready";
+
+function isUnreadableAudioError(cause: unknown): boolean {
+  if (!(cause instanceof ApiError)) return false;
+  return (
+    cause.status === 413 ||
+    cause.status === 422 ||
+    /could not be read|at most 10 MB|record the voice note in the app/i.test(
+      cause.detail,
+    )
+  );
+}
 
 export default function VoiceNoteRecorder({
   disabled = false,
@@ -39,6 +56,10 @@ export default function VoiceNoteRecorder({
   const [notice, setNotice] = useState("");
   const recorder = useRef<MediaRecorder | null>(null);
   const activeStream = useRef<MediaStream | null>(null);
+  const recordedBlob = useRef<Blob | null>(null);
+  const transcriptApplied = useRef(false);
+  const uploading = useRef(false);
+  const uploadId = useRef(0);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
   const starting = useRef(false);
   const requestId = useRef(0);
@@ -72,7 +93,10 @@ export default function VoiceNoteRecorder({
     return () => {
       alive.current = false;
       requestId.current += 1;
+      uploadId.current += 1;
       starting.current = false;
+      uploading.current = false;
+      recordedBlob.current = null;
       stopTimer();
       const currentRecorder = recorder.current;
       recorder.current = null;
@@ -110,6 +134,8 @@ export default function VoiceNoteRecorder({
       phase === "transcribing"
     )
       return;
+    const fallbackPhase: Phase =
+      phase === "retry" ? "retry" : preview ? "ready" : "idle";
     setError("");
     setNotice("");
     if (
@@ -131,7 +157,7 @@ export default function VoiceNoteRecorder({
       if (currentRequest === requestId.current) {
         starting.current = false;
         if (alive.current) {
-          setPhase(preview ? "ready" : "idle");
+          setPhase(fallbackPhase);
           setError(
             "Microphone access was blocked. Allow it in your browser settings, or type your description.",
           );
@@ -169,6 +195,10 @@ export default function VoiceNoteRecorder({
           );
       };
       next.start(1000);
+      uploadId.current += 1;
+      uploading.current = false;
+      recordedBlob.current = null;
+      transcriptApplied.current = false;
       recorder.current = next;
       starting.current = false;
       onRecording(null);
@@ -189,7 +219,7 @@ export default function VoiceNoteRecorder({
       releaseStream(stream);
       if (currentRequest === requestId.current) starting.current = false;
       if (alive.current) {
-        setPhase(preview ? "ready" : "idle");
+        setPhase(fallbackPhase);
         setError(
           "Could not start voice recording. Try again, or type your description.",
         );
@@ -201,44 +231,88 @@ export default function VoiceNoteRecorder({
     if (recorder.current?.state === "recording") recorder.current.stop();
   }
 
-  async function finish(recording: Blob) {
-    if (!recording.size) {
-      setPhase("idle");
-      setError("Nothing was recorded. Try again.");
-      return;
-    }
-    setPreview(URL.createObjectURL(recording));
+  async function upload(blob: Blob) {
+    if (disabled || uploading.current) return;
+    const currentUpload = ++uploadId.current;
+    uploading.current = true;
+    setError("");
+    setNotice("");
     setPhase("transcribing");
     try {
       const result = await uploadVoiceNote(
-        recording,
+        blob,
         languageRef.current === "bn" ? "bn" : "en",
       );
-      if (!alive.current) return;
+      if (
+        !alive.current ||
+        currentUpload !== uploadId.current ||
+        recordedBlob.current !== blob
+      )
+        return;
+      uploading.current = false;
       onRecording(result.url);
       if (result.transcript) {
-        onTranscript(result.transcript);
+        if (!transcriptApplied.current) {
+          transcriptApplied.current = true;
+          onTranscript(result.transcript);
+        }
         setNotice(
           "Your words were added to the description. Check and correct them if needed.",
         );
-      } else
+      } else {
         setNotice(
           result.transcription_error ||
             "No speech was recognised. Your recording is attached; add a short description.",
         );
+      }
       setPhase("ready");
     } catch (cause) {
-      if (!alive.current) return;
-      setPreview("");
-      setPhase("idle");
+      if (
+        !alive.current ||
+        currentUpload !== uploadId.current ||
+        recordedBlob.current !== blob
+      )
+        return;
+      uploading.current = false;
+      if (isUnreadableAudioError(cause)) {
+        recordedBlob.current = null;
+        setPreview("");
+        setPhase("idle");
+      } else {
+        setPhase("retry");
+      }
       setError(message(cause));
     }
   }
 
+  async function finish(recording: Blob) {
+    if (!recording.size) {
+      recordedBlob.current = null;
+      setPreview("");
+      setPhase("idle");
+      setError("Nothing was recorded. Try again.");
+      return;
+    }
+    recordedBlob.current = recording;
+    transcriptApplied.current = false;
+    setPreview(URL.createObjectURL(recording));
+    await upload(recording);
+  }
+
+  function retryUpload() {
+    if (!recordedBlob.current) return;
+    void upload(recordedBlob.current);
+  }
+
   function remove() {
+    uploadId.current += 1;
+    uploading.current = false;
+    recordedBlob.current = null;
+    transcriptApplied.current = false;
     onRecording(null);
     setPreview("");
     setNotice("");
+    setError("");
     setPhase("idle");
   }
 
@@ -256,45 +330,57 @@ export default function VoiceNoteRecorder({
             {tr("Stop recording")} · {clock}
           </button>
         ) : (
-          <button
-            type="button"
-            className="button secondary voice-note-start"
-            onClick={() => void start()}
-            disabled={
-              disabled || phase === "requesting" || phase === "transcribing"
-            }
-            aria-busy={phase === "requesting" || phase === "transcribing"}
-          >
-            <svg
-              width="18"
-              height="18"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.8"
-              strokeLinecap="round"
-              aria-hidden="true"
-            >
-              <rect x="9" y="3" width="6" height="11" rx="3" />
-              <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
-            </svg>
-            {tr(
-              phase === "requesting"
-                ? "Requesting microphone…"
-                : phase === "ready"
-                  ? "Record again"
-                  : "Record a voice note",
+          <>
+            {phase === "retry" && (
+              <button
+                type="button"
+                className="button voice-note-retry"
+                onClick={retryUpload}
+                disabled={disabled}
+              >
+                {tr("Retry upload")}
+              </button>
             )}
-          </button>
+            <button
+              type="button"
+              className="button secondary voice-note-start"
+              onClick={() => void start()}
+              disabled={
+                disabled || phase === "requesting" || phase === "transcribing"
+              }
+              aria-busy={phase === "requesting" || phase === "transcribing"}
+            >
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+                aria-hidden="true"
+              >
+                <rect x="9" y="3" width="6" height="11" rx="3" />
+                <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
+              </svg>
+              {tr(
+                phase === "requesting"
+                  ? "Requesting microphone…"
+                  : phase === "ready" || phase === "retry"
+                    ? "Record again"
+                    : "Record a voice note",
+              )}
+            </button>
+          </>
         )}
-        {phase === "ready" && (
+        {(phase === "ready" || phase === "retry") && (
           <button
             type="button"
             className="text-link voice-note-remove"
             onClick={remove}
             disabled={disabled}
           >
-            {tr("Remove voice note")}
+            {tr(phase === "retry" ? "Discard recording" : "Remove voice note")}
           </button>
         )}
       </div>
@@ -312,6 +398,18 @@ export default function VoiceNoteRecorder({
       {phase === "transcribing" && (
         <p className="voice-note-status" role="status">
           {tr("Converting your voice to text…")}
+        </p>
+      )}
+      {phase === "retry" && (
+        <p className="voice-note-status" role="status">
+          {tr(
+            "Not attached to your report yet. Retry upload, discard, or record again.",
+          )}
+        </p>
+      )}
+      {phase === "ready" && (
+        <p className="voice-note-status" role="status">
+          ✓ {tr("Voice note attached.")}
         </p>
       )}
       {preview && (

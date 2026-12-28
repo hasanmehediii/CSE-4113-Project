@@ -86,6 +86,10 @@ export const civicTranslations: Record<string, string> = {
   "Converting your voice to text…": "আপনার কথা লেখায় রূপান্তর করা হচ্ছে…",
   "Your voice note": "আপনার ভয়েস নোট",
   "Voice note upload failed": "ভয়েস নোট আপলোড করা যায়নি",
+  "Retry upload": "আবার আপলোড করুন",
+  "Discard recording": "রেকর্ডিং মুছে ফেলুন",
+  "Not attached to your report yet. Retry upload, discard, or record again.":
+    "ভয়েস নোটটি এখনো প্রতিবেদনে যুক্ত হয়নি। আবার আপলোড করুন, মুছে ফেলুন, অথবা নতুন করে রেকর্ড করুন।",
   "Voice-to-text is unavailable right now. Your recording is attached; type a short description instead.":
     "এই মুহূর্তে কথা থেকে লেখা তৈরি করা যাচ্ছে না। আপনার রেকর্ডিং যুক্ত আছে; একটি ছোট বিবরণ লিখে দিন।",
   "Voice notes can be at most 120 seconds long.":
@@ -104,6 +108,11 @@ export const civicTranslations: Record<string, string> = {
     "ক্যামেরা এখনো চালু হচ্ছে। একটু পরে আবার চেষ্টা করুন।",
   "The photo could not be saved. Try again.":
     "ছবিটি সংরক্ষণ করা যায়নি। আবার চেষ্টা করুন।",
+  "Ready to upload": "আপলোডের জন্য প্রস্তুত",
+  "Uploading…": "আপলোড হচ্ছে…",
+  "Uploading photos…": "ছবি আপলোড হচ্ছে…",
+  Uploaded: "আপলোড হয়েছে",
+  "Upload failed — will retry": "আপলোড হয়নি — আবার চেষ্টা করা হবে",
   "Opening camera…": "ক্যামেরা চালু হচ্ছে…",
   "Photo limit reached": "সর্বোচ্চ সংখ্যক ছবি যোগ হয়েছে",
   "Take a photo now": "এখনই ছবি তুলুন",
