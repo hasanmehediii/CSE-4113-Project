@@ -46,6 +46,8 @@ services:
     environment:
       ML_MODEL_PATH: /workspace/apps/ml-service/weights/classifier.joblib
       ML_ROAD_RISK_MODEL_PATH: /workspace/apps/ml-service/weights/road-risk.joblib
+      ML_SPEECH_MAX_CONCURRENCY: ${ML_SPEECH_MAX_CONCURRENCY:-2}
+      ML_SPEECH_ADMISSION_SECONDS: ${ML_SPEECH_ADMISSION_SECONDS:-2}
     ports: ["127.0.0.1:8001:8001"]
     volumes:
       - ../apps/ml-service/app:/workspace/apps/ml-service/app

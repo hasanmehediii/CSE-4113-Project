@@ -3,6 +3,7 @@
 Runs fully offline on CPU after the model is downloaded once into weights/whisper.
 Audio never leaves the DubsiBhai services. Supports Bangla ("bn") and English ("en").
 """
+
 import io
 import threading
 from dataclasses import dataclass
@@ -43,7 +44,9 @@ class SpeechToText:
                 from faster_whisper import WhisperModel
 
                 self._model = WhisperModel(
-                    self.model_name, device="cpu", compute_type="int8",
+                    self.model_name,
+                    device="cpu",
+                    compute_type="int8",
                     download_root=str(self.download_root),
                 )
             return self._model
@@ -55,7 +58,10 @@ class SpeechToText:
 
         try:
             segments, info = self.model().transcribe(
-                io.BytesIO(audio), language=language, beam_size=5, vad_filter=True,
+                io.BytesIO(audio),
+                language=language,
+                beam_size=5,
+                vad_filter=True,
                 condition_on_previous_text=False,
             )
         except (FFmpegError, IndexError) as error:  # Undecodable or empty audio stream.
@@ -63,16 +69,23 @@ class SpeechToText:
         if info.duration > self.max_seconds + 1:
             raise AudioTooLong(f"Voice notes can be at most {self.max_seconds} seconds long.")
         text = " ".join(segment.text.strip() for segment in segments).strip()
-        return Transcript(text=text, language=info.language, duration_seconds=round(info.duration, 1))
+        return Transcript(
+            text=text, language=info.language, duration_seconds=round(info.duration, 1)
+        )
 
 
 _engine: SpeechToText | None = None
+_engine_lock = threading.Lock()
 
 
 def get_engine() -> SpeechToText:
     global _engine
-    if _engine is None:
-        settings = get_settings()
-        _engine = SpeechToText(settings.whisper_model, settings.whisper_download_root,
-                               settings.voice_note_max_seconds)
-    return _engine
+    with _engine_lock:  # Simultaneous first requests must not load the model twice.
+        if _engine is None:
+            settings = get_settings()
+            _engine = SpeechToText(
+                settings.whisper_model,
+                settings.whisper_download_root,
+                settings.voice_note_max_seconds,
+            )
+        return _engine

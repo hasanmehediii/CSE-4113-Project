@@ -56,6 +56,13 @@ takes a few seconds on a laptop CPU after the model is loaded. Undecodable or ov
 returns 422; a missing model or download failure returns 503, and the core API then keeps
 the recording and asks the reporter to type a short description.
 
+Each process handles at most `ML_SPEECH_MAX_CONCURRENCY` recordings at once (default 2). Further
+callers wait up to `ML_SPEECH_ADMISSION_SECONDS` (default 2) and then get 503 with `Retry-After`;
+their audio is not buffered while they wait. The body is read in chunks: more than 10 MB returns
+413 without reading the rest, and an upload that takes over 30 seconds returns 408. Peak audio
+memory is therefore about 10 MB per slot. Raise the limit only with spare CPU, because other
+model requests share it.
+
 ### Interactive notebook
 
 Open [classifier_experiments.ipynb](notebooks/classifier_experiments.ipynb) to test the
