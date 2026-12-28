@@ -105,7 +105,7 @@ def test_migration_snapshot_indexes_and_spatial_search(databases):
         assert migrated == fresh
         assert (
             snapshot.execute("SELECT version_num FROM alembic_version").fetchone()[0]
-            == "20261228_11"
+            == "20261228_12"
         )
         indexes = {
             r[0]
@@ -119,6 +119,7 @@ def test_migration_snapshot_indexes_and_spatial_search(databases):
             "ix_notifications_user_time",
             "ix_notifications_user_unread",
             "ix_worker_availability_state",
+            "ix_media_uploads_unpublished",
         } <= indexes
         author = User(
             name="Geo integration", email="geo-integration@example.com", email_verified=True

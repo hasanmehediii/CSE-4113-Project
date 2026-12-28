@@ -29,6 +29,7 @@ class Settings(BaseSettings):
     admin_password: str = ""
     admin_name: str = "Mayor"
     media_directory: Path = API_ROOT / "media"
+    media_draft_ttl_seconds: int = Field(default=86400, gt=0)
     auth_secret: str = "development-only-change-before-deployment"
     cookie_secure: bool = False
     session_idle_seconds: int = 1800

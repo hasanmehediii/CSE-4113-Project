@@ -8,27 +8,26 @@ from urllib.request import urlopen
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, UploadFile
 
 from app.core.config import get_settings
-from app.core.dependencies import require_csrf, require_roles
+from app.core.dependencies import Database, require_csrf, require_roles
 from app.core.rate_limit import enforce
+from app.services.media_service import register_upload
 
 router = APIRouter(prefix="/media", tags=["Images"], dependencies=[Depends(require_csrf)])
 Member = Annotated[object, Depends(require_roles("citizen", "worker", "admin"))]
 VOICE_NOTE_BYTES = 10 * 1024 * 1024
-TRANSCRIPTION_UNAVAILABLE = (
-    "Voice-to-text is unavailable right now. Your recording is attached; type a short description instead."
-)
+TRANSCRIPTION_UNAVAILABLE = "Voice-to-text is unavailable right now. Your recording is attached; type a short description instead."
 
 
-def save(content: bytes, extension: str) -> str:
+def save(content: bytes, extension: str) -> tuple[str, str]:
     directory = get_settings().media_directory
     directory.mkdir(parents=True, exist_ok=True)
     name = f"{uuid.uuid4().hex}.{extension}"
     (directory / name).write_bytes(content)
-    return f"/media/{name}"
+    return name, f"/media/{name}"
 
 
 @router.post("", status_code=201)
-def upload(file: UploadFile, user: Member, request: Request):
+def upload(file: UploadFile, user: Member, request: Request, db: Database):
     enforce(request, "image-upload", user.id, 20, 3600)
     content = file.file.read(5 * 1024 * 1024 + 1)
     if len(content) > 5 * 1024 * 1024:
@@ -41,7 +40,9 @@ def upload(file: UploadFile, user: Member, request: Request):
         extension = "webp"
     else:
         raise HTTPException(422, "Use a JPEG, PNG or WebP image")
-    return {"url": save(content, extension)}
+    name, url = save(content, extension)
+    register_upload(db, user.id, name, "image")
+    return {"url": url}
 
 
 def audio_extension(content: bytes) -> str | None:
@@ -61,7 +62,9 @@ def transcribe(content: bytes, language: str | None) -> dict:
     query = f"?language={language}" if language else ""
     request = UpstreamRequest(
         get_settings().ml_service_url.rstrip("/") + "/speech/transcribe" + query,
-        data=content, headers={"Content-Type": "application/octet-stream"}, method="POST",
+        data=content,
+        headers={"Content-Type": "application/octet-stream"},
+        method="POST",
     )
     with urlopen(request, timeout=180) as response:
         return json.load(response)
@@ -69,7 +72,10 @@ def transcribe(content: bytes, language: str | None) -> dict:
 
 @router.post("/voice", status_code=201)
 def upload_voice_note(
-    file: UploadFile, user: Member, request: Request,
+    file: UploadFile,
+    user: Member,
+    request: Request,
+    db: Database,
     language: Literal["bn", "en"] | None = Query(default=None),
 ):
     """Store a recorded voice note and transcribe it with the open-source Whisper model.
@@ -98,5 +104,7 @@ def upload_voice_note(
         result["transcription_error"] = TRANSCRIPTION_UNAVAILABLE
     except (URLError, TimeoutError, OSError, ValueError, AttributeError):
         result["transcription_error"] = TRANSCRIPTION_UNAVAILABLE
-    result["url"] = save(content, extension)
+    name, url = save(content, extension)
+    register_upload(db, user.id, name, "voice_note")
+    result["url"] = url
     return result
