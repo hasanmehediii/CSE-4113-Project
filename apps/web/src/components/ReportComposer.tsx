@@ -15,6 +15,21 @@ import CameraCapture, { type CapturedPhoto } from "./CameraCapture";
 const MAX_PHOTOS = 5;
 const NEED_LOCATION = "Allow location access and tap \u201cUse my current location\u201d. Reports are filed from where you are standing.";
 
+type PhotoUploadStatus = "pending" | "uploading" | "uploaded" | "failed";
+
+interface DraftPhoto extends CapturedPhoto {
+  id: string;
+  status: PhotoUploadStatus;
+  uploadedUrl?: string;
+}
+
+const PHOTO_STATUS_LABELS: Record<PhotoUploadStatus, string> = {
+  pending: "Ready to upload",
+  uploading: "Uploading…",
+  uploaded: "Uploaded",
+  failed: "Upload failed — will retry",
+};
+
 /** First words of a transcript, cut at a word boundary, as a suggested title. */
 function titleFrom(text: string) {
   const clean = text.replace(/\s+/g, " ").trim();
@@ -48,10 +63,13 @@ export default function ReportComposer() {
   const [description, setDescription] = useState("");
   const [voiceNote, setVoiceNote] = useState<string | null>(null);
   const [voiceBusy, setVoiceBusy] = useState(false);
-  const [photos, setPhotos] = useState<CapturedPhoto[]>([]);
+  const [photos, setPhotos] = useState<DraftPhoto[]>([]);
+  const [uploadProgress, setUploadProgress] = useState<{ current: number; total: number } | null>(null);
   const locationPanel = useRef<HTMLElement>(null);
   const alive = useRef(true);
   const locationRevision = useRef(0);
+  const photoSeq = useRef(0);
+  const submittingRef = useRef(false);
   const router = useRouter();
   const point = parseReportLocation(position.latitude, position.longitude);
   const photosRef = useRef(photos);
@@ -97,14 +115,32 @@ export default function ReportComposer() {
     return () => clearTimeout(request);
   }, [locate]);
 
-  function addPhoto(photo: CapturedPhoto) {
-    setPhotos(previous => [...previous, photo].slice(0, MAX_PHOTOS));
+  function nextPhotoId() {
+    photoSeq.current += 1;
+    return typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+      ? crypto.randomUUID()
+      : `photo-${Date.now()}-${photoSeq.current}`;
   }
-  function removePhoto(index: number) {
+  function addPhoto(photo: CapturedPhoto) {
+    if (photosRef.current.length >= MAX_PHOTOS) {
+      URL.revokeObjectURL(photo.preview);
+      return;
+    }
+    const id = nextPhotoId();
     setPhotos(previous => {
-      URL.revokeObjectURL(previous[index].preview);
-      return previous.filter((_, position) => position !== index);
+      if (previous.length >= MAX_PHOTOS) return previous;
+      return [...previous, { ...photo, id, status: "pending" }];
     });
+  }
+  function removePhoto(id: string) {
+    setPhotos(previous => {
+      const target = previous.find(photo => photo.id === id);
+      if (target) URL.revokeObjectURL(target.preview);
+      return previous.filter(photo => photo.id !== id);
+    });
+  }
+  function updatePhoto(id: string, patch: Partial<Pick<DraftPhoto, "status" | "uploadedUrl">>) {
+    setPhotos(previous => previous.map(photo => photo.id === id ? { ...photo, ...patch } : photo));
   }
 
   const applyTranscript = useCallback((text: string) => {
@@ -114,7 +150,7 @@ export default function ReportComposer() {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy) return;
+    if (busy || submittingRef.current) return;
     if (!point) {
       setLocationError(NEED_LOCATION);
       locationPanel.current?.focus();
@@ -122,11 +158,33 @@ export default function ReportComposer() {
     }
     if (voiceBusy) { setError("Wait for your voice note to finish converting to text."); return; }
     const data = new FormData(event.currentTarget);
+    submittingRef.current = true;
     setBusy(true);
     setError("");
     try {
+      const draftPhotos = photosRef.current;
       const images: string[] = [];
-      for (const photo of photos) images.push(await uploadImage(photo.blob, "camera.jpg"));
+      for (let index = 0; index < draftPhotos.length; index += 1) {
+        const photo = draftPhotos[index];
+        if (photo.status === "uploaded" && photo.uploadedUrl) {
+          images.push(photo.uploadedUrl);
+          continue;
+        }
+        setUploadProgress({ current: index + 1, total: draftPhotos.length });
+        updatePhoto(photo.id, { status: "uploading" });
+        try {
+          const uploadedUrl = await uploadImage(photo.blob, "camera.jpg");
+          if (!alive.current) return;
+          updatePhoto(photo.id, { status: "uploaded", uploadedUrl });
+          images.push(uploadedUrl);
+        } catch (cause) {
+          if (alive.current) {
+            updatePhoto(photo.id, { status: "failed" });
+          }
+          throw cause;
+        }
+      }
+      setUploadProgress(null);
       const row = await mutate<Complaint>("/complaints", {
         kind, title: title.trim(), description: description.trim(), address: data.get("address"),
         category_code: data.get("category_code"), road_id: roadId || null, ...point,
@@ -135,9 +193,19 @@ export default function ReportComposer() {
         ...(data.get("incident_id") && { incident_id: data.get("incident_id") }),
         ...(data.get("separate_incident") && { separate_incident: true }),
       });
+      if (!alive.current) return;
+      photosRef.current.forEach(photo => URL.revokeObjectURL(photo.preview));
+      setPhotos([]);
       router.push(`/complaints/${row.id}`);
-    } catch (cause) { setError(message(cause)); }
-    finally { setBusy(false); }
+    } catch (cause) {
+      if (alive.current) setError(message(cause));
+    } finally {
+      submittingRef.current = false;
+      if (alive.current) {
+        setUploadProgress(null);
+        setBusy(false);
+      }
+    }
   }
 
   return <CivicShell title={tr("A small report. A useful change.")} intro={tr("Tell your community what is happening. Related complaints share one incident. You earn 1 point when 5 verified citizens or 3 approved workers confirm your report. False reports can forfeit your points and get your account blocked.")}>
@@ -178,16 +246,25 @@ export default function ReportComposer() {
         <section className="report-panel report-evidence" aria-labelledby="report-evidence-title">
           <div className="report-section-heading"><span className="report-step">{number(3)}</span><div><h2 id="report-evidence-title">{tr("Add a photo from the spot")} <span className="report-optional">{tr("Optional")}</span></h2><p>{tr("Take it now with your camera. Gallery photos are not accepted, so every photo shows the problem as it is today.")}</p></div><span className="report-section-icon"><ReportIcon type="photo" /></span></div>
           <CameraCapture disabled={busy} remaining={MAX_PHOTOS - photos.length} locate={locate} onCapture={addPhoto} />
-          {!!photos.length && <ul className="report-photo-list">{photos.map((photo, index) => <li key={photo.preview}>
+          {!!photos.length && <ul className="report-photo-list">{photos.map(photo => <li key={photo.id} data-upload-status={photo.status}>
             {/* eslint-disable-next-line @next/next/no-img-element -- local preview of an unsent photo */}
             <img src={photo.preview} alt={tr("Captured photo")} />
             <small>{new Date(photo.capturedAt).toLocaleTimeString(language === "bn" ? "bn-BD" : "en-GB", { timeZone: "Asia/Dhaka", hour: "2-digit", minute: "2-digit" })} · {photo.location.latitude.toFixed(4)}, {photo.location.longitude.toFixed(4)}</small>
-            <button type="button" className="text-link" onClick={() => removePhoto(index)} disabled={busy}>{tr("Remove")}</button>
+            <span className={`report-photo-status ${photo.status}`} role={photo.status === "failed" ? "alert" : "status"}>
+              {photo.status === "uploaded" && <span aria-hidden="true">✓ </span>}
+              {tr(PHOTO_STATUS_LABELS[photo.status])}
+            </span>
+            <button type="button" className="text-link" onClick={() => removePhoto(photo.id)} disabled={busy}>{tr("Remove")}</button>
           </li>)}</ul>}
+          {uploadProgress && <p className="report-upload-progress" role="status">
+            {language === "bn"
+              ? `ছবি আপলোড হচ্ছে: ${number(uploadProgress.current)} / ${number(uploadProgress.total)}…`
+              : `Uploading photo ${number(uploadProgress.current)} of ${number(uploadProgress.total)}…`}
+          </p>}
           <small>{tr("Up to 5 photos. Photos are public; avoid faces, IDs, and private information.")}</small>
         </section>
 
-        <div className="report-submit-bar"><div className="report-reward"><span aria-hidden="true">✦</span><div><strong>{tr("Your city. Your contribution.")}</strong><small>{tr("Points come when others verify your report: 5 citizens or 3 workers, once per incident.")}</small></div></div><button className="button" disabled={busy || voiceBusy || !categories.data?.length}>{busy ? tr("Submitting…") : voiceBusy ? tr("Converting your voice to text…") : tr("Publish report")}<span aria-hidden="true">↗</span></button></div>
+        <div className="report-submit-bar"><div className="report-reward"><span aria-hidden="true">✦</span><div><strong>{tr("Your city. Your contribution.")}</strong><small>{tr("Points come when others verify your report: 5 citizens or 3 workers, once per incident.")}</small></div></div><button className="button" disabled={busy || voiceBusy || !categories.data?.length}>{busy ? tr(uploadProgress ? "Uploading photos…" : "Submitting…") : voiceBusy ? tr("Converting your voice to text…") : tr("Publish report")}<span aria-hidden="true">↗</span></button></div>
       </fieldset>
       <Feedback error={error} />
     </CivicForm>

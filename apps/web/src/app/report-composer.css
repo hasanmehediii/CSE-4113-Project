@@ -106,3 +106,8 @@
 .report-photo-list li { display: grid; gap: 4px; }
 .report-photo-list img { width: 100%; aspect-ratio: 4 / 3; border-radius: 10px; border: 1px solid var(--line); object-fit: cover; }
 .report-photo-list small { color: var(--muted); font-size: .72rem; }
+.report-photo-status { font-size: .72rem; font-weight: 600; color: var(--muted); }
+.report-photo-status.uploaded { color: var(--green); }
+.report-photo-status.uploading { color: var(--blue); }
+.report-photo-status.failed { color: var(--danger, #c03938); }
+.report-upload-progress { margin: 0 0 8px; font-size: .82rem; font-weight: 600; color: var(--blue); }
