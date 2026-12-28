@@ -14,6 +14,7 @@ class Observation(BaseModel):
 
 class RoadInputs(BaseModel):
     """What was known when the forecast was issued; omit anything that was not."""
+
     model_config = ConfigDict(extra="forbid")
     traffic: Observation | None = None
     waterlogging: Observation | None = None
@@ -30,7 +31,9 @@ class ForecastRequest(BaseModel):
 @router.post("/predict")
 def predict(payload: ForecastRequest, request: Request):
     model = require_model(request, "road_forecast")
-    return model.predict(payload.issued_at, {road: inputs.model_dump() for road, inputs in payload.roads.items()})
+    return model.predict(
+        payload.issued_at, {road: inputs.model_dump() for road, inputs in payload.roads.items()}
+    )
 
 
 @router.get("/model")

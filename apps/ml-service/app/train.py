@@ -83,10 +83,16 @@ def read_datasets(paths: Sequence[Path]) -> tuple[list[str], list[str], dict]:
             if merged.setdefault(text, label) != label:
                 raise ValueError(f"{path.name}: a text is labeled differently in another dataset.")
     counts = Counter(merged.values())
-    return list(merged), list(merged.values()), {
-        "input_rows": rows, "unique_rows": len(merged), "duplicates_removed": rows - len(merged),
-        "class_counts": dict(counts),
-    }
+    return (
+        list(merged),
+        list(merged.values()),
+        {
+            "input_rows": rows,
+            "unique_rows": len(merged),
+            "duplicates_removed": rows - len(merged),
+            "class_counts": dict(counts),
+        },
+    )
 
 
 def datasets_hash(paths: Sequence[Path]) -> str:
@@ -102,8 +108,9 @@ def benchmark_texts(path: Path = BENCHMARK_DATASET) -> set[str]:
         return {normalize_text(row.get("text_bn") or "") for row in csv.DictReader(source)}
 
 
-def train(dataset: Path | Sequence[Path], output: Path, data_source: str = "synthetic",
-          seed: int = 42) -> dict:
+def train(
+    dataset: Path | Sequence[Path], output: Path, data_source: str = "synthetic", seed: int = 42
+) -> dict:
     if data_source not in {"synthetic", "real", "mixed"}:
         raise ValueError("data_source must be synthetic, real, or mixed.")
     datasets = [dataset] if isinstance(dataset, Path | str) else list(dataset)
@@ -134,7 +141,10 @@ def train(dataset: Path | Sequence[Path], output: Path, data_source: str = "synt
         "dataset": " + ".join(path.name for path in datasets),
         "datasets": [{"name": path.name, "sha256": datasets_hash([path])} for path in datasets],
         "dataset_sha256": dataset_hash,
-        "pipeline_settings": {**PIPELINE_SETTINGS, "ngram_range": list(PIPELINE_SETTINGS["ngram_range"])},
+        "pipeline_settings": {
+            **PIPELINE_SETTINGS,
+            "ngram_range": list(PIPELINE_SETTINGS["ngram_range"]),
+        },
         "sklearn_version": sklearn.__version__,
         "algorithm": "character TF-IDF (2-5 grams) + balanced logistic regression",
         "seed": seed,
@@ -182,8 +192,12 @@ def train(dataset: Path | Sequence[Path], output: Path, data_source: str = "synt
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--dataset", type=Path, action="append",
-                        help="training CSV; repeat to combine files (default: the bundled datasets)")
+    parser.add_argument(
+        "--dataset",
+        type=Path,
+        action="append",
+        help="training CSV; repeat to combine files (default: the bundled datasets)",
+    )
     parser.add_argument("--output", type=Path, default=get_settings().model_path)
     parser.add_argument(
         "--data-source", choices=["synthetic", "real", "mixed"], default="synthetic"

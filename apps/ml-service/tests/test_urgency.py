@@ -14,8 +14,14 @@ def test_demo_model_beats_category_ordering_on_held_out_queues():
 
 
 def test_urgency_inference_and_unavailability():
-    single = {"severity": 75, "reporters": 1, "recent_road_reporters": 1,
-              "other_open_incidents": 0, "verified": False, "waiting_hours": 2}
+    single = {
+        "severity": 75,
+        "reporters": 1,
+        "recent_road_reporters": 1,
+        "other_open_incidents": 0,
+        "verified": False,
+        "waiting_hours": 2,
+    }
     burst = dict(single, reporters=8, recent_road_reporters=8, verified=True)
     with TestClient(app) as client:
         endpoint = "/urgency/predict"

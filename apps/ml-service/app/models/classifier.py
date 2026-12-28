@@ -2,6 +2,7 @@
 
 import unicodedata
 from pathlib import Path
+from typing import TypedDict
 
 import joblib
 import sklearn
@@ -23,24 +24,37 @@ def normalize_text(text: str) -> str:
     return " ".join(unicodedata.normalize("NFC", text).split())
 
 
+class PipelineSettings(TypedDict):
+    analyzer: str
+    ngram_range: tuple[int, int]
+    C: float
+
+
 # Settings of the served pipeline, chosen by app.experiment_romanized on its development split
 # (issue #40). Word-bounded n-grams keep romanized words apart; change these only from its results.
-PIPELINE_SETTINGS = {"analyzer": "char_wb", "ngram_range": (2, 5), "C": 4.0}
+PIPELINE_SETTINGS: PipelineSettings = {"analyzer": "char_wb", "ngram_range": (2, 5), "C": 4.0}
 
 
-def make_pipeline(analyzer: str | None = None, ngram_range: tuple[int, int] | None = None,
-                  C: float | None = None) -> Pipeline:
+def make_pipeline(
+    analyzer: str | None = None, ngram_range: tuple[int, int] | None = None, C: float | None = None
+) -> Pipeline:
     # Character features retain Bengali vowel signs and handle modest spelling variation.
     settings = PIPELINE_SETTINGS
     return Pipeline(
         [
-            ("tfidf", TfidfVectorizer(analyzer=analyzer or settings["analyzer"],
-                                      ngram_range=ngram_range or settings["ngram_range"],
-                                      sublinear_tf=True)),
+            (
+                "tfidf",
+                TfidfVectorizer(
+                    analyzer=analyzer or settings["analyzer"],
+                    ngram_range=ngram_range or settings["ngram_range"],
+                    sublinear_tf=True,
+                ),
+            ),
             (
                 "classifier",
-                LogisticRegression(C=C or settings["C"], max_iter=1000, class_weight="balanced",
-                                   random_state=42),
+                LogisticRegression(
+                    C=C or settings["C"], max_iter=1000, class_weight="balanced", random_state=42
+                ),
             ),
         ]
     )
@@ -75,7 +89,7 @@ class ComplaintClassifier:
             raise ValueError("Complaint text must not be blank.")
         probabilities = self.pipeline.predict_proba([text])[0]
         scores = dict(zip(self.pipeline.classes_.tolist(), probabilities.tolist(), strict=True))
-        category = max(scores, key=scores.get)
+        category = max(scores, key=scores.__getitem__)
         return {
             "predicted_category": category,
             "confidence": scores[category],
