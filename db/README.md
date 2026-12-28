@@ -5,7 +5,8 @@ The executable PostgreSQL schema is [`schema.sql`](schema.sql), a **file** under
 new domain tables are maintained by Alembic, including incident-report grouping
 in revision `20261031_05`, current-completion ownership in `20261031_06`, report
 verification in `20261122_07`, voice notes in `20261213_08`, assignment/completion
-notifications in `20261213_09`, and explicit worker availability transitions in `20261214_10`.
+notifications in `20261213_09`, explicit worker availability transitions in `20261214_10`, and failed
+classification jobs in `20261228_11`.
 
 ## Install and migrate
 
