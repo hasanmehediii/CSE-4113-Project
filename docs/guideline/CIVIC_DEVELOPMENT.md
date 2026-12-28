@@ -91,6 +91,33 @@ Use lowercase `--port 8001` for the ML service. The API can accept reports while
 ML is unavailable; pending classification jobs back off and retry. The Mongo
 projector can also recover after a Mongo outage without losing committed reports.
 
+### Failed classification jobs
+
+Temporary failures (ML unreachable, timeouts, 5xx) are retried up to
+`CLASSIFICATION_MAX_ATTEMPTS` times (default 20, about 11 hours). A result that cannot
+become valid by retrying fails at once. A failed job is never retried automatically;
+the report keeps the citizen's category and its rule-based priority.
+
+| Reason | Meaning | Usual fix |
+| --- | --- | --- |
+| `service_unavailable` | Retry limit reached | Restore the ML service |
+| `request_rejected` | ML refused the text (400, 413 or 422) | Align the API and ML input limits |
+| `invalid_response` | The reply did not match the expected format | Deploy matching API and ML versions |
+| `unknown_category` | The model predicted a category missing from the database | Add the category or retrain |
+
+List failed jobs, fix the cause, then replay all of them or only the given complaint IDs:
+
+```powershell
+cd apps/api
+uv run python -m app.workers.classify_reports --list-failed
+uv run python -m app.workers.classify_reports --replay
+uv run python -m app.workers.classify_reports --replay <complaint-id> <complaint-id>
+```
+
+In Docker, run the same module with
+`docker exec infra-classify-reports-1 uv run --no-sync python -m app.workers.classify_reports --list-failed`.
+Replay only queues the jobs; the running worker classifies them.
+
 ## Option B: everything in Docker
 
 Configure the root `.env`, stop competing host servers, then:

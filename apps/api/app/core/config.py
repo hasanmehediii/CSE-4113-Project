@@ -3,7 +3,7 @@ from functools import lru_cache
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from pydantic import model_validator
+from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 API_ROOT = Path(__file__).resolve().parents[2]
@@ -17,6 +17,9 @@ class Settings(BaseSettings):
 
     api_cors_origins: list[str] = ["http://localhost:3000", "http://127.0.0.1:3000"]
     ml_service_url: str = "http://127.0.0.1:8001"
+    # Temporary classifier failures allowed per report before its job is marked failed.
+    # The default spans about 11 hours of backoff, enough for an overnight outage.
+    classification_max_attempts: int = Field(default=20, ge=1)
     environment: str = "development"
     database_url: str = "postgresql+psycopg://dubsibhai:local-dev-only@127.0.0.1:5432/dubsibhai"
     redis_url: str = "redis://localhost:6379/0"
@@ -84,8 +87,14 @@ class Settings(BaseSettings):
             if "local-dev-only" in self.database_url or self.smtp_host == "localhost":
                 raise ValueError("Production requires a configured database and mail server")
         thresholds = self.map_complaint_thresholds
-        if len(thresholds) != 3 or thresholds[0] != 1 or not thresholds[0] < thresholds[1] < thresholds[2]:
-            raise ValueError("MAP_COMPLAINT_THRESHOLDS must be three ascending numbers starting at 1")
+        if (
+            len(thresholds) != 3
+            or thresholds[0] != 1
+            or not thresholds[0] < thresholds[1] < thresholds[2]
+        ):
+            raise ValueError(
+                "MAP_COMPLAINT_THRESHOLDS must be three ascending numbers starting at 1"
+            )
         if (
             self.high_demand_window_minutes <= 0
             or self.high_demand_min_incidents <= 0

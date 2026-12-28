@@ -257,8 +257,9 @@ CREATE TABLE complaint_predictions (
 	attempts INTEGER NOT NULL,
 	next_attempt_at BIGINT NOT NULL,
 	classified_at BIGINT,
+	failure_reason VARCHAR(40),
 	PRIMARY KEY (complaint_id),
-	CONSTRAINT ck_prediction_status CHECK (status IN ('pending','ready')),
+	CONSTRAINT ck_prediction_status CHECK (status IN ('pending','ready','failed')),
 	CONSTRAINT ck_prediction_confidence CHECK (confidence IS NULL OR confidence BETWEEN 0 AND 1),
 	FOREIGN KEY(complaint_id) REFERENCES complaints (id),
 	FOREIGN KEY(predicted_category) REFERENCES complaint_categories (code)
@@ -402,5 +403,5 @@ INSERT INTO complaint_categories (code, label, base_priority) VALUES
 ('traffic_jam', 'Traffic jam', 50),
 ('other', 'Other civic issue', 40);
 CREATE TABLE alembic_version (version_num varchar(32) PRIMARY KEY);
-INSERT INTO alembic_version VALUES ('20261214_10');
+INSERT INTO alembic_version VALUES ('20261228_11');
 COMMIT;
