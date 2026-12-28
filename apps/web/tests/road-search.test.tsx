@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Road } from "../src/lib/civic";
-import { filterRoads, matchesRoadSearch, normalizeRoadQuery } from "../src/lib/road-search";
+import {
+  filterRoads,
+  matchesRoadSearch,
+  normalizeRoadQuery,
+} from "../src/lib/road-search";
 
 const roads: (Road & { name_bn?: string })[] = [
   {
@@ -47,13 +51,19 @@ test("matchesRoadSearch matches English names case-insensitively and preserves e
 test("matchesRoadSearch matches Bangla names when provided directly or via translator", () => {
   assert.equal(matchesRoadSearch(roads[0], "ধানমন্ডি"), true);
   assert.equal(matchesRoadSearch(roads[1], "মিরপুর"), false);
-  const translate = (text: string) => (text === "Mirpur Road" ? "মিরপুর রোড" : text);
+  const translate = (text: string) =>
+    text === "Mirpur Road" ? "মিরপুর রোড" : text;
   assert.equal(matchesRoadSearch(roads[1], "মিরপুর", translate), true);
-  assert.deepEqual(filterRoads(roads, "মিরপুর", translate).map(road => road.id), ["mirpur-10"]);
+  assert.deepEqual(
+    filterRoads(roads, "মিরপুর", translate).map((road) => road.id),
+    ["mirpur-10"],
+  );
 });
 
 test("filterRoads returns the original list when query is empty", () => {
   assert.equal(filterRoads(roads, "   "), roads);
-  assert.deepEqual(filterRoads(roads, "road 12").map(road => road.id), ["dhanmondi-12"]);
+  assert.deepEqual(
+    filterRoads(roads, "road 12").map((road) => road.id),
+    ["dhanmondi-12"],
+  );
 });
-

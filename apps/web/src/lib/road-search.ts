@@ -14,8 +14,14 @@ export function matchesRoadSearch(
 ): boolean {
   const search = normalizeRoadQuery(query);
   if (!search) return true;
-  const candidates = [road.name, road.name_bn ?? "", translate ? translate(road.name) : ""];
-  return candidates.some(value => Boolean(value) && value.toLocaleLowerCase().includes(search));
+  const candidates = [
+    road.name,
+    road.name_bn ?? "",
+    translate ? translate(road.name) : "",
+  ];
+  return candidates.some(
+    (value) => Boolean(value) && value.toLocaleLowerCase().includes(search),
+  );
 }
 
 export function filterRoads<T extends SearchableRoad>(
@@ -25,6 +31,5 @@ export function filterRoads<T extends SearchableRoad>(
 ): T[] {
   const search = normalizeRoadQuery(query);
   if (!search) return roads;
-  return roads.filter(road => matchesRoadSearch(road, search, translate));
+  return roads.filter((road) => matchesRoadSearch(road, search, translate));
 }
-
