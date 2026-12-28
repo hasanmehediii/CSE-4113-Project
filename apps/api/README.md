@@ -39,7 +39,8 @@ Use a same-site frontend/API deployment for the `SameSite=Lax` cookie policy.
 Email currently uses FastAPI background delivery; add a durable outbox and
 delivery monitoring before depending on guaranteed email delivery in production.
 Schedule `uv run python -m app.workers.prune_auth` daily to remove expired
-sessions and verification/reset tokens.
+sessions and verification/reset tokens, and `uv run python -m app.workers.prune_media`
+to remove abandoned unpublished draft uploads (default 24h TTL via `MEDIA_DRAFT_TTL_SECONDS`).
 
 Browser flow: `GET /auth/csrf` returns a token and sets an HttpOnly CSRF cookie.
 Send the returned token as `X-CSRF-Token` with every POST/DELETE request, an

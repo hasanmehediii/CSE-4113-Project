@@ -10,10 +10,11 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, UploadFil
 from app.core.config import get_settings
 from app.core.dependencies import Database, require_csrf, require_roles
 from app.core.rate_limit import enforce
+from app.models.user import User
 from app.services.media_service import register_upload
 
 router = APIRouter(prefix="/media", tags=["Images"], dependencies=[Depends(require_csrf)])
-Member = Annotated[object, Depends(require_roles("citizen", "worker", "admin"))]
+Member = Annotated[User, Depends(require_roles("citizen", "worker", "admin"))]
 VOICE_NOTE_BYTES = 10 * 1024 * 1024
 TRANSCRIPTION_UNAVAILABLE = "Voice-to-text is unavailable right now. Your recording is attached; type a short description instead."
 
@@ -89,7 +90,12 @@ def upload_voice_note(
     extension = audio_extension(content)
     if not extension:
         raise HTTPException(422, "Record the voice note in the app (WebM, Ogg, MP4 or WAV audio)")
-    result = {"url": None, "transcript": None, "language": language, "transcription_error": None}
+    result: dict[str, str | None] = {
+        "url": None,
+        "transcript": None,
+        "language": language,
+        "transcription_error": None,
+    }
     try:
         answer = transcribe(content, language)
         result["transcript"] = str(answer.get("text") or "").strip()[:5000]
