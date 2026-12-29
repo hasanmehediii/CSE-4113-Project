@@ -376,3 +376,18 @@ class Notification(Base):
     source_key: Mapped[str] = mapped_column(String(160), unique=True)
     created_at: Mapped[int] = mapped_column(BigInteger, default=now)
     read_at: Mapped[int | None] = mapped_column(BigInteger)
+
+
+class MediaUpload(Base):
+    __tablename__ = "media_uploads"
+    __table_args__ = (
+        CheckConstraint("kind IN ('image','voice_note')", name="ck_media_upload_kind"),
+        Index("ix_media_uploads_owner", "owner_id", "created_at"),
+        Index("ix_media_uploads_unpublished", "published_at", "created_at"),
+    )
+    filename: Mapped[str] = mapped_column(String(64), primary_key=True)
+    owner_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True)
+    kind: Mapped[str] = mapped_column(String(20))
+    created_at: Mapped[int] = mapped_column(BigInteger, default=now)
+    published_at: Mapped[int | None] = mapped_column(BigInteger)
+    complaint_id: Mapped[str | None] = mapped_column(ForeignKey("complaints.id"), index=True)

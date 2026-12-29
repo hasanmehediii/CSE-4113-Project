@@ -26,6 +26,7 @@ from app.models.civic import (
     now,
 )
 from app.models.user import AuthSession, User
+from app.services.media_service import claim_media_uploads
 from app.services.urgency import RECENT_MINUTES, UrgencyFeatures, rank_candidates
 
 OPEN = ("open", "assigned", "awaiting_confirmation", "disputed")
@@ -320,6 +321,10 @@ def create_complaint(db: Session, user: User, data):
     if parent and not row.road_id:
         row.road_id = parent.road_id
     db.flush()
+    if data.images:
+        claim_media_uploads(db, user.id, data.images, kind="image", complaint_id=row.id)
+    if data.voice_note:
+        claim_media_uploads(db, user.id, [data.voice_note], kind="voice_note", complaint_id=row.id)
     if row.kind == "complaint" and not parent:
         db.add(ComplaintPrediction(complaint_id=row.id))
     if parent:
@@ -554,6 +559,8 @@ def false_report(db, worker, complaint_id, data):
         raise HTTPException(409, "This report has already been marked false")
     if db.get(FalseReport, (row.id, worker.id)):
         raise HTTPException(409, "You have already submitted evidence")
+    if data.image_url.startswith("/media/"):
+        claim_media_uploads(db, worker.id, [data.image_url], kind="image", complaint_id=row.id)
     db.add(FalseReport(complaint_id=row.id, worker_id=worker.id, **data.model_dump()))
     db.flush()
     check_false(db, row)
@@ -1018,6 +1025,8 @@ def resolve(db, worker, complaint_id, data):
         raise HTTPException(409, "A worker cannot resolve their own incident; request reassignment")
     if row.status != "assigned":
         raise HTTPException(409, "Complaint is not ready for completion")
+    if data.image_url and data.image_url.startswith("/media/"):
+        claim_media_uploads(db, worker.id, [data.image_url], kind="image", complaint_id=row.id)
     supersede_resolutions(db, row.id)
     resolution = Resolution(
         assignment_id=assignment.id, complaint_id=row.id, worker_id=worker.id, **data.model_dump()
@@ -1107,6 +1116,8 @@ def vote_resolution(db, user, resolution_id, data):
         )
     ):
         raise HTTPException(409, "This completion has already been reviewed by an administrator")
+    if data.image_url and data.image_url.startswith("/media/"):
+        claim_media_uploads(db, user.id, [data.image_url], kind="image", complaint_id=row.id)
     previous = db.get(ResolutionVote, (resolution.id, user.id))
     if previous:
         previous.value, previous.image_url, previous.comment = (
