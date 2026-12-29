@@ -1,3 +1,5 @@
+from threading import Event
+
 from fastapi.testclient import TestClient
 from redis.exceptions import ConnectionError as RedisConnectionError
 from sqlalchemy import create_engine
@@ -5,6 +7,7 @@ from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import sessionmaker
 
 from app.core import readiness
+from app.core.config import get_settings
 from app.main import app
 
 client = TestClient(app)
@@ -104,6 +107,22 @@ def test_ready_routes_succeed_fail_and_recover_without_leaking_details(monkeypat
         "checks": {"database": "ok", "redis": "ok"},
     }
     engine.dispose()
+
+
+def test_ready_bounds_stalled_connections_and_recovers(monkeypatch):
+    release = Event()
+    monkeypatch.setattr(get_settings(), "readiness_timeout_seconds", 0.2)
+    monkeypatch.setattr(readiness, "check_database", lambda timeout: release.wait(3))
+    monkeypatch.setattr(readiness, "check_redis", lambda request, timeout: True)
+    try:
+        response = client.get("/ready")
+        assert response.status_code == 503
+        assert response.json()["checks"] == {"database": "unavailable", "redis": "ok"}
+        assert client.get("/health").status_code == 200
+    finally:
+        release.set()
+    readiness._pending["database"].result(timeout=1)
+    assert client.get("/ready").status_code == 200
 
 
 def test_openapi():
