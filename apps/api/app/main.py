@@ -4,13 +4,14 @@ from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from sqlalchemy import select
 
 from app.api.v1.router import router
 from app.core.config import get_settings
 from app.core.dependencies import Database
 from app.core.rate_limit import get_limiter
+from app.core.readiness import readiness_response
 from app.core.security import digest
 from app.models.civic import MediaUpload
 from app.models.user import AuthSession, User
@@ -101,8 +102,14 @@ async def auth_response_headers(request, call_next):
 
 @app.get("/health", tags=["Health"])
 def health() -> dict[str, str]:
-    """Process liveness only; database and queue checks will be added with those services."""
+    """Process liveness only; use /ready for PostgreSQL and Redis dependency checks."""
     return {"status": "ok", "service": "dubsibhai-api"}
+
+
+@app.get("/ready", tags=["Health"])
+def ready(request: Request) -> JSONResponse:
+    """Readiness probe verifying PostgreSQL and Redis connectivity within short deadlines."""
+    return readiness_response(request)
 
 
 @app.get("/", include_in_schema=False)

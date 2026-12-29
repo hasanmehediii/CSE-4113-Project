@@ -20,6 +20,7 @@ class Settings(BaseSettings):
     # Temporary classifier failures allowed per report before its job is marked failed.
     # The default spans about 11 hours of backoff, enough for an overnight outage.
     classification_max_attempts: int = Field(default=20, ge=1)
+    readiness_timeout_seconds: float = Field(default=2.0, gt=0, le=10.0)
     environment: str = "development"
     database_url: str = "postgresql+psycopg://dubsibhai:local-dev-only@127.0.0.1:5432/dubsibhai"
     redis_url: str = "redis://localhost:6379/0"
