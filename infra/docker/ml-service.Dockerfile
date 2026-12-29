@@ -15,6 +15,7 @@ CMD ["uv", "run", "--no-sync", "uvicorn", "app.main:app", "--host", "0.0.0.0", "
 
 FROM base AS published
 RUN uv run --no-sync python -m app.train \
-    && uv run --no-sync python -m app.train_road_risk
+    && uv run --no-sync python -m app.train_road_risk \
+    && uv run --no-sync python -m app.train_road_forecast
 
 FROM base AS development

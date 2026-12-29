@@ -1,7 +1,8 @@
 # DubsiBhai ML Service
 
-FastAPI service for Bengali complaint classification. The initial model uses the synthetic
-CSV in `docs/dataset/drainage_complaints_bn.csv` and predicts six categories:
+FastAPI service for Bengali complaint classification. The model is trained on the synthetic
+CSV in `docs/dataset/drainage_complaints_bn.csv` together with the hand-written romanized and
+mixed-script complaints in `docs/dataset/drainage_complaints_romanized.csv`, and predicts six categories:
 `blocked_drain`, `open_manhole`, `road_flooding`, `waterlogging_recurring`, `sewage_overflow`, and `other`.
 
 The service also hosts an independent **Dhaka road-risk model** for rainwater obstruction
@@ -54,6 +55,13 @@ the persistent model volume. `base` is faster but much weaker in Bangla. A ~10 s
 takes a few seconds on a laptop CPU after the model is loaded. Undecodable or overlong audio
 returns 422; a missing model or download failure returns 503, and the core API then keeps
 the recording and asks the reporter to type a short description.
+
+Each process handles at most `ML_SPEECH_MAX_CONCURRENCY` recordings at once (default 2). Further
+callers wait up to `ML_SPEECH_ADMISSION_SECONDS` (default 2) and then get 503 with `Retry-After`;
+their audio is not buffered while they wait. The body is read in chunks: more than 10 MB returns
+413 without reading the rest, and an upload that takes over 30 seconds returns 408. Peak audio
+memory is therefore about 10 MB per slot. Raise the limit only with spare CPU, because other
+model requests share it.
 
 ### Interactive notebook
 
@@ -113,11 +121,15 @@ After replacing the default CSV with real examples:
 ./train.ps1 -DataSource real
 ```
 
-Or point to a separate file, with paths resolved from your current directory:
+Or point to other files, with paths resolved from your current directory. Passing `-Dataset`
+replaces the bundled datasets; list several to combine them:
 
 ```powershell
 ./train.ps1 -Dataset ../../docs/dataset/real_complaints_bn.csv -DataSource real
+./train.ps1 -Dataset ../../docs/dataset/drainage_complaints_bn.csv,../../docs/dataset/real_complaints_bn.csv -DataSource mixed
 ```
+
+The Python command takes `--dataset` once per file.
 
 Use `-DataSource mixed` if combining synthetic and real examples. The source flag records
 your declaration; it does not detect the origin of individual rows.
@@ -132,9 +144,30 @@ The final serving model is then refitted on all unique texts; the holdout metric
 evaluation model, not an independent evaluation of that final refit.
 
 Initial synthetic run: **360 rows, 295 unique texts, 65 duplicates removed; 236 training and
-59 holdout examples; 98.3% holdout accuracy and 0.983 macro F1**.
+59 holdout examples; 98.3% holdout accuracy and 0.983 macro F1**. With the romanized data
+(issue #40) the holdout has 95 examples and a macro F1 of 0.876, because romanized rows are harder.
 Template variants can appear in both splits, so these scores do not measure performance on
-real residents' complaints. Keep independent real examples for a later evaluation.
+real residents' complaints.
+
+An independent, hand-written benchmark of 84 complaints lives in
+`docs/dataset/classifier_benchmark_bn.csv`. Score the saved model on it with:
+
+```powershell
+uv run python -m app.evaluate_classifier --output ../../docs/model-reports/classifier-benchmark-bn.report.json
+```
+
+It reports macro F1, per-category precision and recall, a confusion matrix, accuracy by tag and
+every error. The evaluator refuses a model trained on the benchmark, and training refuses data
+that shares a text with it.
+
+The model trained on Bengali templates only scored **0.649 macro F1** and failed on romanized
+text ([benchmark report](../../docs/model-reports/classifier-benchmark-bn.md)). With the
+romanized data and settings tuned on a development split it scores **0.845**; see
+[the romanized experiment](../../docs/model-reports/classifier-romanized.md). Reproduce it with:
+
+```powershell
+uv run python -m app.experiment_romanized --output ../../docs/model-reports/classifier-romanized.report.json
+```
 
 The training pipeline follows scikit-learn's
 [TF-IDF](https://scikit-learn.org/stable/modules/generated/sklearn.feature_extraction.text.TfidfVectorizer.html)

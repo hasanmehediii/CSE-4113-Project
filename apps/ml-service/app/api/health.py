@@ -13,12 +13,17 @@ def health() -> dict[str, str]:
 
 @router.get("/ready")
 def ready(request: Request) -> dict[str, str]:
-    """Ready means the classifier is loaded; road-risk status is reported, not required."""
+    """Ready means the classifier is loaded; road model status is reported, not required."""
     model = require_model(request, "classifier")
-    road_risk = getattr(request.app.state, "road_risk", None)
+
+    def status(kind: str) -> str:
+        if getattr(request.app.state, kind, None) is not None:
+            return "loaded"
+        return getattr(request.app.state, f"{kind}_error", None) or "unavailable"
+
     return {
         "status": "ready",
         "model_version": model.metadata["model_version"],
-        "road_risk_model": "loaded" if road_risk is not None else (
-            getattr(request.app.state, "road_risk_error", None) or "unavailable"),
+        "road_risk_model": status("road_risk"),
+        "road_forecast_model": status("road_forecast"),
     }

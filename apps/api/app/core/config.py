@@ -3,7 +3,7 @@ from functools import lru_cache
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from pydantic import model_validator
+from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 API_ROOT = Path(__file__).resolve().parents[2]
@@ -17,6 +17,10 @@ class Settings(BaseSettings):
 
     api_cors_origins: list[str] = ["http://localhost:3000", "http://127.0.0.1:3000"]
     ml_service_url: str = "http://127.0.0.1:8001"
+    # Temporary classifier failures allowed per report before its job is marked failed.
+    # The default spans about 11 hours of backoff, enough for an overnight outage.
+    classification_max_attempts: int = Field(default=20, ge=1)
+    readiness_timeout_seconds: float = Field(default=2.0, gt=0, le=10.0)
     environment: str = "development"
     database_url: str = "postgresql+psycopg://dubsibhai:local-dev-only@127.0.0.1:5432/dubsibhai"
     redis_url: str = "redis://localhost:6379/0"
@@ -26,6 +30,7 @@ class Settings(BaseSettings):
     admin_password: str = ""
     admin_name: str = "Mayor"
     media_directory: Path = API_ROOT / "media"
+    media_draft_ttl_seconds: int = Field(default=86400, gt=0)
     auth_secret: str = "development-only-change-before-deployment"
     cookie_secure: bool = False
     session_idle_seconds: int = 1800
@@ -34,6 +39,12 @@ class Settings(BaseSettings):
     google_client_id: str = ""
     frontend_url: str = "http://localhost:3000"
     trusted_proxy_cidrs: list[str] = []
+    # Active reports per road where each of the map's three complaint colours starts.
+    map_complaint_thresholds: list[int] = [1, 3, 6]
+    # Admin zero-coverage unavailability alert settings (Asia/Dhaka 06:00-20:00).
+    high_demand_window_minutes: int = 120
+    high_demand_min_incidents: int = 3
+    worker_unavailable_min_minutes: int = 60
     smtp_host: str = "localhost"
     smtp_port: int = 1025
     smtp_username: str = ""
@@ -77,6 +88,21 @@ class Settings(BaseSettings):
                 raise ValueError("Production requires explicit HTTPS frontend origins")
             if "local-dev-only" in self.database_url or self.smtp_host == "localhost":
                 raise ValueError("Production requires a configured database and mail server")
+        thresholds = self.map_complaint_thresholds
+        if (
+            len(thresholds) != 3
+            or thresholds[0] != 1
+            or not thresholds[0] < thresholds[1] < thresholds[2]
+        ):
+            raise ValueError(
+                "MAP_COMPLAINT_THRESHOLDS must be three ascending numbers starting at 1"
+            )
+        if (
+            self.high_demand_window_minutes <= 0
+            or self.high_demand_min_incidents <= 0
+            or self.worker_unavailable_min_minutes <= 0
+        ):
+            raise ValueError("Worker availability alert settings must be positive integers")
         for cidr in self.trusted_proxy_cidrs:
             ipaddress.ip_network(cidr)
         return self

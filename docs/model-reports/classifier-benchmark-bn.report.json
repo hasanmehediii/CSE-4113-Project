@@ -1,0 +1,538 @@
+{
+  "model_version": "20261223T193419985397Z-b958a49536db",
+  "model_data_source": "synthetic",
+  "training_dataset": "drainage_complaints_bn.csv",
+  "benchmark": "classifier_benchmark_bn.csv",
+  "benchmark_sha256": "89cb5be54a9fe422311faf6c05feaa3b4d4e30a9b0b4c311060ee4b02ee92582",
+  "method": "top category of the saved model; no thresholds, no training on the benchmark",
+  "examples": 84,
+  "class_counts": {
+    "blocked_drain": 14,
+    "open_manhole": 14,
+    "road_flooding": 14,
+    "waterlogging_recurring": 14,
+    "sewage_overflow": 14,
+    "other": 14
+  },
+  "accuracy": 0.6429,
+  "macro_f1": 0.6486,
+  "per_class": {
+    "blocked_drain": {
+      "precision": 0.5263,
+      "recall": 0.7143,
+      "f1-score": 0.6061,
+      "support": 14
+    },
+    "open_manhole": {
+      "precision": 0.9,
+      "recall": 0.6429,
+      "f1-score": 0.75,
+      "support": 14
+    },
+    "road_flooding": {
+      "precision": 0.4615,
+      "recall": 0.8571,
+      "f1-score": 0.6,
+      "support": 14
+    },
+    "waterlogging_recurring": {
+      "precision": 0.8182,
+      "recall": 0.6429,
+      "f1-score": 0.72,
+      "support": 14
+    },
+    "sewage_overflow": {
+      "precision": 0.6667,
+      "recall": 0.5714,
+      "f1-score": 0.6154,
+      "support": 14
+    },
+    "other": {
+      "precision": 1.0,
+      "recall": 0.4286,
+      "f1-score": 0.6,
+      "support": 14
+    }
+  },
+  "confusion_matrix_labels": [
+    "blocked_drain",
+    "open_manhole",
+    "road_flooding",
+    "waterlogging_recurring",
+    "sewage_overflow",
+    "other"
+  ],
+  "confusion_matrix": [
+    [
+      10,
+      0,
+      2,
+      0,
+      2,
+      0
+    ],
+    [
+      1,
+      9,
+      3,
+      0,
+      1,
+      0
+    ],
+    [
+      1,
+      0,
+      12,
+      1,
+      0,
+      0
+    ],
+    [
+      1,
+      0,
+      3,
+      9,
+      1,
+      0
+    ],
+    [
+      2,
+      1,
+      3,
+      0,
+      8,
+      0
+    ],
+    [
+      4,
+      0,
+      3,
+      1,
+      0,
+      6
+    ]
+  ],
+  "by_tag": {
+    "standard": {
+      "examples": 28,
+      "correct": 23,
+      "accuracy": 0.8214
+    },
+    "informal": {
+      "examples": 16,
+      "correct": 14,
+      "accuracy": 0.875
+    },
+    "mixed": {
+      "examples": 19,
+      "correct": 6,
+      "accuracy": 0.3158
+    },
+    "romanized": {
+      "examples": 11,
+      "correct": 2,
+      "accuracy": 0.1818
+    },
+    "confusable": {
+      "examples": 24,
+      "correct": 12,
+      "accuracy": 0.5
+    }
+  },
+  "common_confusions": [
+    {
+      "expected": "other",
+      "predicted": "blocked_drain",
+      "count": 4
+    },
+    {
+      "expected": "open_manhole",
+      "predicted": "road_flooding",
+      "count": 3
+    },
+    {
+      "expected": "waterlogging_recurring",
+      "predicted": "road_flooding",
+      "count": 3
+    },
+    {
+      "expected": "sewage_overflow",
+      "predicted": "road_flooding",
+      "count": 3
+    },
+    {
+      "expected": "other",
+      "predicted": "road_flooding",
+      "count": 3
+    },
+    {
+      "expected": "blocked_drain",
+      "predicted": "sewage_overflow",
+      "count": 2
+    },
+    {
+      "expected": "blocked_drain",
+      "predicted": "road_flooding",
+      "count": 2
+    },
+    {
+      "expected": "sewage_overflow",
+      "predicted": "blocked_drain",
+      "count": 2
+    },
+    {
+      "expected": "open_manhole",
+      "predicted": "sewage_overflow",
+      "count": 1
+    },
+    {
+      "expected": "open_manhole",
+      "predicted": "blocked_drain",
+      "count": 1
+    },
+    {
+      "expected": "road_flooding",
+      "predicted": "blocked_drain",
+      "count": 1
+    },
+    {
+      "expected": "road_flooding",
+      "predicted": "waterlogging_recurring",
+      "count": 1
+    },
+    {
+      "expected": "waterlogging_recurring",
+      "predicted": "blocked_drain",
+      "count": 1
+    },
+    {
+      "expected": "waterlogging_recurring",
+      "predicted": "sewage_overflow",
+      "count": 1
+    },
+    {
+      "expected": "sewage_overflow",
+      "predicted": "open_manhole",
+      "count": 1
+    },
+    {
+      "expected": "other",
+      "predicted": "waterlogging_recurring",
+      "count": 1
+    }
+  ],
+  "errors": [
+    {
+      "id": "bd03",
+      "text": "drain ta pura block, ময়লা clean করার কেউ নাই।",
+      "tags": [
+        "mixed"
+      ],
+      "expected": "blocked_drain",
+      "predicted": "sewage_overflow",
+      "confidence": 0.2278
+    },
+    {
+      "id": "bd06",
+      "text": "drain clogged hoye ase, পানি উল্টা দিকে ফিরে আসতেসে।",
+      "tags": [
+        "mixed",
+        "confusable"
+      ],
+      "expected": "blocked_drain",
+      "predicted": "sewage_overflow",
+      "confidence": 0.2736
+    },
+    {
+      "id": "bd09",
+      "text": "নালায় গাছের পাতা আর কাগজ জমে পানি চলাচল বন্ধ।",
+      "tags": [
+        "standard"
+      ],
+      "expected": "blocked_drain",
+      "predicted": "road_flooding",
+      "confidence": 0.3142
+    },
+    {
+      "id": "bd11",
+      "text": "Pls drain ta clean koren, garbage e full block.",
+      "tags": [
+        "mixed",
+        "romanized"
+      ],
+      "expected": "blocked_drain",
+      "predicted": "road_flooding",
+      "confidence": 0.1991
+    },
+    {
+      "id": "om03",
+      "text": "manhole er cover nai, রাতে অন্ধকারে খুব risky।",
+      "tags": [
+        "mixed"
+      ],
+      "expected": "open_manhole",
+      "predicted": "road_flooding",
+      "confidence": 0.2038
+    },
+    {
+      "id": "om04",
+      "text": "ফুটপাতের মাঝখানে স্যুয়ারেজের মুখ খোলা পড়ে আছে, কেউ পা দিলেই নিচে।",
+      "tags": [
+        "confusable"
+      ],
+      "expected": "open_manhole",
+      "predicted": "sewage_overflow",
+      "confidence": 0.3739
+    },
+    {
+      "id": "om07",
+      "text": "Open manhole near the bus stand, please cover it fast.",
+      "tags": [
+        "mixed",
+        "romanized"
+      ],
+      "expected": "open_manhole",
+      "predicted": "road_flooding",
+      "confidence": 0.1991
+    },
+    {
+      "id": "om09",
+      "text": "ঢাকনাবিহীন গর্তে পানি জমে থাকায় বোঝা যায় না, পথচারীরা পড়ে যাচ্ছে।",
+      "tags": [
+        "confusable"
+      ],
+      "expected": "open_manhole",
+      "predicted": "blocked_drain",
+      "confidence": 0.2372
+    },
+    {
+      "id": "om12",
+      "text": "manhole dhakna chara pore ache, bacchader niye bhoy lagtese",
+      "tags": [
+        "mixed",
+        "romanized"
+      ],
+      "expected": "open_manhole",
+      "predicted": "road_flooding",
+      "confidence": 0.1991
+    },
+    {
+      "id": "rf02",
+      "text": "এক ঘণ্টার বৃষ্টিতে পুরো রাস্তা নদী হয়ে গেছে, গাড়ি বন্ধ হয়ে আটকে আছে।",
+      "tags": [
+        "informal"
+      ],
+      "expected": "road_flooding",
+      "predicted": "blocked_drain",
+      "confidence": 0.3373
+    },
+    {
+      "id": "rf12",
+      "text": "রাস্তায় হঠাৎ জলাবদ্ধতা, রিকশাওয়ালারা দ্বিগুণ ভাড়া চাইছে।",
+      "tags": [
+        "confusable"
+      ],
+      "expected": "road_flooding",
+      "predicted": "waterlogging_recurring",
+      "confidence": 0.2782
+    },
+    {
+      "id": "wr06",
+      "text": "pani jome thake shara borsha, kono permanent solution nai.",
+      "tags": [
+        "mixed",
+        "romanized"
+      ],
+      "expected": "waterlogging_recurring",
+      "predicted": "road_flooding",
+      "confidence": 0.1991
+    },
+    {
+      "id": "wr07",
+      "text": "যতবার বৃষ্টি হয় ততবার স্কুলের মাঠ পানিতে ভরে যায়, কয়েক দিন থাকে।",
+      "tags": [
+        "standard"
+      ],
+      "expected": "waterlogging_recurring",
+      "predicted": "road_flooding",
+      "confidence": 0.3868
+    },
+    {
+      "id": "wr09",
+      "text": "Chronic waterlogging in this lane every monsoon, needs a long-term fix.",
+      "tags": [
+        "mixed",
+        "romanized"
+      ],
+      "expected": "waterlogging_recurring",
+      "predicted": "road_flooding",
+      "confidence": 0.1991
+    },
+    {
+      "id": "wr11",
+      "text": "আমাদের গলিতে সবসময় পানি জমে থাকে, এটা নতুন কিছু না।",
+      "tags": [
+        "informal"
+      ],
+      "expected": "waterlogging_recurring",
+      "predicted": "blocked_drain",
+      "confidence": 0.2583
+    },
+    {
+      "id": "wr14",
+      "text": "আজও পানি জমেছে, এই নিয়ে এই মাসে চতুর্থবার।",
+      "tags": [
+        "confusable"
+      ],
+      "expected": "waterlogging_recurring",
+      "predicted": "sewage_overflow",
+      "confidence": 0.2351
+    },
+    {
+      "id": "so05",
+      "text": "নর্দমার কালো পানি খাবার পানির লাইনে মিশে যাচ্ছে বলে মনে হচ্ছে, পানিতে গন্ধ।",
+      "tags": [
+        "confusable"
+      ],
+      "expected": "sewage_overflow",
+      "predicted": "blocked_drain",
+      "confidence": 0.2533
+    },
+    {
+      "id": "so07",
+      "text": "Sewage water overflowing from the main line onto the footpath.",
+      "tags": [
+        "mixed",
+        "romanized"
+      ],
+      "expected": "sewage_overflow",
+      "predicted": "road_flooding",
+      "confidence": 0.1871
+    },
+    {
+      "id": "so08",
+      "text": "ম্যানহোলের ঢাকনা ঠিক আছে কিন্তু নিচ থেকে নোংরা পানি বের হয়ে আসছে।",
+      "tags": [
+        "confusable"
+      ],
+      "expected": "sewage_overflow",
+      "predicted": "open_manhole",
+      "confidence": 0.4394
+    },
+    {
+      "id": "so10",
+      "text": "septic tank er pani rastay chole asche, gondho e thaka jay na.",
+      "tags": [
+        "mixed",
+        "romanized"
+      ],
+      "expected": "sewage_overflow",
+      "predicted": "road_flooding",
+      "confidence": 0.1991
+    },
+    {
+      "id": "so11",
+      "text": "বৃষ্টি ছাড়াই রাস্তায় মলমূত্র মেশানো পানি, ডায়রিয়ার ভয়।",
+      "tags": [
+        "standard"
+      ],
+      "expected": "sewage_overflow",
+      "predicted": "road_flooding",
+      "confidence": 0.2279
+    },
+    {
+      "id": "so13",
+      "text": "বাড়ির সেপটিক ট্যাংক উপচে পাশের ড্রেন আর রাস্তায় ময়লা যাচ্ছে।",
+      "tags": [
+        "confusable"
+      ],
+      "expected": "sewage_overflow",
+      "predicted": "blocked_drain",
+      "confidence": 0.2918
+    },
+    {
+      "id": "ot03",
+      "text": "ড্রেন পরিষ্কারের কর্মীরা কবে আসবেন জানতে চাই।",
+      "tags": [
+        "confusable"
+      ],
+      "expected": "other",
+      "predicted": "blocked_drain",
+      "confidence": 0.3315
+    },
+    {
+      "id": "ot04",
+      "text": "construction er maal rastay rekhe dise, hata jay na.",
+      "tags": [
+        "mixed",
+        "romanized"
+      ],
+      "expected": "other",
+      "predicted": "road_flooding",
+      "confidence": 0.1991
+    },
+    {
+      "id": "ot05",
+      "text": "ধন্যবাদ, গত সপ্তাহে ড্রেন পরিষ্কার করা হয়েছে, এখন ভালো আছে।",
+      "tags": [
+        "confusable"
+      ],
+      "expected": "other",
+      "predicted": "blocked_drain",
+      "confidence": 0.4207
+    },
+    {
+      "id": "ot07",
+      "text": "Drain cover replace korar kaj kobe shuru hobe?",
+      "tags": [
+        "mixed",
+        "romanized",
+        "confusable"
+      ],
+      "expected": "other",
+      "predicted": "road_flooding",
+      "confidence": 0.1871
+    },
+    {
+      "id": "ot10",
+      "text": "সড়কের পাশে কেউ রাতে অবৈধ সংযোগ দিয়ে পাইপ বসাচ্ছে, তদন্ত দরকার।",
+      "tags": [
+        "standard"
+      ],
+      "expected": "other",
+      "predicted": "road_flooding",
+      "confidence": 0.2205
+    },
+    {
+      "id": "ot12",
+      "text": "Just a suggestion: আমাদের ওয়ার্ডে আরও ডাস্টবিন বসানো হোক।",
+      "tags": [
+        "mixed"
+      ],
+      "expected": "other",
+      "predicted": "blocked_drain",
+      "confidence": 0.1998
+    },
+    {
+      "id": "ot13",
+      "text": "ফুটপাত উঁচু করার কাজ চলছে, ড্রেনের মুখগুলো বন্ধ হয়ে যাবে কিনা চিন্তায় আছি।",
+      "tags": [
+        "confusable"
+      ],
+      "expected": "other",
+      "predicted": "blocked_drain",
+      "confidence": 0.2662
+    },
+    {
+      "id": "ot14",
+      "text": "গত মাসে করা অভিযোগের কোনো আপডেট পাইনি।",
+      "tags": [
+        "standard"
+      ],
+      "expected": "other",
+      "predicted": "waterlogging_recurring",
+      "confidence": 0.3006
+    }
+  ],
+  "limitations": "Small hand-written benchmark by one team, not real resident complaints. Labels reflect the authors' reading of the category definitions. Too few examples per category and tag for precise scores; treat differences of one or two examples as noise."
+}

@@ -45,8 +45,12 @@ def test_assignment_reassignment_completion_and_deduplicated_reporters(notif_env
     assert client.get("/api/v1/notifications").status_code == 401
 
     # Citizen 1 submits two reports into the same incident; citizen 2 submits one grouped report.
-    root = _submit(client, factory, citizen1, title="Blocked drain near Dhanmondi 12", separate=True)
-    _submit(client, factory, citizen1, title="Second report by same citizen", incident_id=root["id"])
+    root = _submit(
+        client, factory, citizen1, title="Blocked drain near Dhanmondi 12", separate=True
+    )
+    _submit(
+        client, factory, citizen1, title="Second report by same citizen", incident_id=root["id"]
+    )
     _submit(client, factory, citizen2, title="Corroborating witness report", incident_id=root["id"])
     cid = root["id"]
 
@@ -185,15 +189,155 @@ def test_assignment_reassignment_completion_and_deduplicated_reporters(notif_env
     fresh_token = "fresh-session-after-logout"
     with factory() as db:
         ts = now()
-        db.add(AuthSession(
-            user_id=citizen1,
-            token_hash=digest(fresh_token),
-            created_at=ts,
-            last_seen_at=ts,
-            expires_at=ts + 3600,
-        ))
+        db.add(
+            AuthSession(
+                user_id=citizen1,
+                token_hash=digest(fresh_token),
+                created_at=ts,
+                last_seen_at=ts,
+                expires_at=ts + 3600,
+            )
+        )
         db.commit()
     client.cookies.set(get_settings().session_cookie, fresh_token)
     after_relogin = client.get("/api/v1/notifications").json()
     assert after_relogin["unread_count"] == 0
     assert after_relogin["items"][0]["read_at"] == read_ts
+
+
+def test_unread_only_filter_pagination_totals_mark_read_and_user_scoping(notif_env):
+    client, factory = notif_env
+    alice = test_civic.account(factory, "notif-filter-alice")
+    bob = test_civic.account(factory, "notif-filter-bob")
+    root = _submit(client, factory, alice, title="Broken streetlight on Mirpur Road", separate=True)
+    cid = root["id"]
+
+    # Seed mixed read/unread notifications for alice (including tied timestamps) and bob.
+    with factory() as db:
+        db.add_all(
+            [
+                Notification(
+                    id="n-a-1",
+                    user_id=alice,
+                    event_kind="assigned",
+                    complaint_id=cid,
+                    source_key="test:n-a-1",
+                    created_at=1_750_000_100,
+                    read_at=None,
+                ),
+                Notification(
+                    id="n-a-2",
+                    user_id=alice,
+                    event_kind="assigned",
+                    complaint_id=cid,
+                    source_key="test:n-a-2",
+                    created_at=1_750_000_200,
+                    read_at=1_750_000_250,
+                ),
+                Notification(
+                    id="n-a-3",
+                    user_id=alice,
+                    event_kind="reassigned_to",
+                    complaint_id=cid,
+                    source_key="test:n-a-3",
+                    created_at=1_750_000_300,
+                    read_at=None,
+                ),
+                Notification(
+                    id="n-a-4",
+                    user_id=alice,
+                    event_kind="reassigned_away",
+                    complaint_id=cid,
+                    source_key="test:n-a-4",
+                    created_at=1_750_000_300,
+                    read_at=None,
+                ),
+                Notification(
+                    id="n-a-5",
+                    user_id=alice,
+                    event_kind="completion_submitted",
+                    complaint_id=cid,
+                    source_key="test:n-a-5",
+                    created_at=1_750_000_400,
+                    read_at=1_750_000_450,
+                ),
+                # Bob's notifications (must never leak into Alice's results or counts).
+                Notification(
+                    id="n-b-1",
+                    user_id=bob,
+                    event_kind="assigned",
+                    complaint_id=cid,
+                    source_key="test:n-b-1",
+                    created_at=1_750_000_500,
+                    read_at=None,
+                ),
+                Notification(
+                    id="n-b-2",
+                    user_id=bob,
+                    event_kind="completion_submitted",
+                    complaint_id=cid,
+                    source_key="test:n-b-2",
+                    created_at=1_750_000_600,
+                    read_at=1_750_000_650,
+                ),
+            ]
+        )
+        db.commit()
+
+    # Default behavior (omitted and unread_only=false): all 5 of Alice's items in newest-first order.
+    test_civic.sign_in(client, factory, alice)
+    default_resp = client.get("/api/v1/notifications")
+    assert default_resp.status_code == 200
+    default_data = default_resp.json()
+    assert default_data["total"] == 5
+    assert default_data["unread_count"] == 3
+    assert [item["id"] for item in default_data["items"]] == [
+        "n-a-5",
+        "n-a-4",
+        "n-a-3",
+        "n-a-2",
+        "n-a-1",
+    ]
+    explicit_false = client.get("/api/v1/notifications?unread_only=false").json()
+    assert explicit_false == default_data
+
+    # Filtered pagination: unread_only=true applies before offset/limit and keeps stable ordering.
+    page1 = client.get("/api/v1/notifications?unread_only=true&limit=2&offset=0").json()
+    assert page1["total"] == 3
+    assert page1["unread_count"] == 3
+    assert page1["limit"] == 2
+    assert page1["offset"] == 0
+    assert [item["id"] for item in page1["items"]] == ["n-a-4", "n-a-3"]
+    assert all(item["read_at"] is None for item in page1["items"])
+
+    page2 = client.get("/api/v1/notifications?unread_only=true&limit=2&offset=2").json()
+    assert page2["total"] == 3
+    assert page2["unread_count"] == 3
+    assert [item["id"] for item in page2["items"]] == ["n-a-1"]
+
+    # Marking an unread item read removes it from unread_only=true and decrements both counts.
+    mark = client.patch("/api/v1/notifications/n-a-4/read", headers=test_civic.headers(client))
+    assert mark.status_code == 200
+    assert mark.json()["read_at"] is not None
+
+    filtered_after = client.get("/api/v1/notifications?unread_only=true").json()
+    assert filtered_after["total"] == 2
+    assert filtered_after["unread_count"] == 2
+    assert [item["id"] for item in filtered_after["items"]] == ["n-a-3", "n-a-1"]
+
+    # Default view still includes all 5 items with updated unread_count=2.
+    default_after = client.get("/api/v1/notifications").json()
+    assert default_after["total"] == 5
+    assert default_after["unread_count"] == 2
+
+    # User scoping: Bob sees only his own counts and items.
+    test_civic.sign_in(client, factory, bob)
+    bob_all = client.get("/api/v1/notifications").json()
+    assert bob_all["total"] == 2
+    assert bob_all["unread_count"] == 1
+    assert [item["id"] for item in bob_all["items"]] == ["n-b-2", "n-b-1"]
+
+    bob_unread = client.get("/api/v1/notifications?unread_only=true").json()
+    assert bob_unread["total"] == 1
+    assert bob_unread["unread_count"] == 1
+    assert [item["id"] for item in bob_unread["items"]] == ["n-b-1"]

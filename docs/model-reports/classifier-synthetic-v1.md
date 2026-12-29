@@ -66,6 +66,9 @@ documented. All other categories are perfectly separated.
 - Evaluate on independently collected real complaints before drawing deployment
   conclusions or reporting accuracy to stakeholders.
 
+On an independent, hand-written benchmark the same setup scores 0.649 macro F1. See
+[classifier-benchmark-bn.md](classifier-benchmark-bn.md).
+
 ## Reproducibility
 
 Dataset SHA-256: `b958a49536db6320cd2104a3ef5eeb54ecff847e4eb85bd0f38307d890269772`.

@@ -27,30 +27,42 @@ def list_notifications(
     db: Database,
     limit: int = Query(default=20, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
+    unread_only: bool = Query(
+        default=False,
+        description="When true, include only unread notifications (read_at is null) before pagination.",
+    ),
 ):
+    """List the signed-in user's notifications ordered newest-first (`created_at DESC, id DESC`).
+
+    - `unread_only=false` (default): returns all notifications; `total` is the user's total
+      notification count.
+    - `unread_only=true`: filters to unread notifications (`read_at IS NULL`) before applying
+      `offset` and `limit`; `total` reflects the filtered unread count.
+    - `unread_count`: always reflects the signed-in user's full unread count across all pages.
+    """
+    filters = [Notification.user_id == user.id]
+    if unread_only:
+        filters.append(Notification.read_at.is_(None))
+
     rows = db.scalars(
         select(Notification)
-        .where(Notification.user_id == user.id)
+        .where(*filters)
         .order_by(Notification.created_at.desc(), Notification.id.desc())
         .offset(offset)
         .limit(limit)
     ).all()
-    total = int(
-        db.scalar(
-            select(func.count())
-            .select_from(Notification)
-            .where(Notification.user_id == user.id)
+    total = int(db.scalar(select(func.count()).select_from(Notification).where(*filters)) or 0)
+    if unread_only:
+        unread_count = total
+    else:
+        unread_count = int(
+            db.scalar(
+                select(func.count())
+                .select_from(Notification)
+                .where(Notification.user_id == user.id, Notification.read_at.is_(None))
+            )
+            or 0
         )
-        or 0
-    )
-    unread_count = int(
-        db.scalar(
-            select(func.count())
-            .select_from(Notification)
-            .where(Notification.user_id == user.id, Notification.read_at.is_(None))
-        )
-        or 0
-    )
     return {
         "items": [_serialize(row) for row in rows],
         "unread_count": unread_count,

@@ -1,6 +1,7 @@
 """Traffic and waterlogging status for the map's main roads from three separate sources.
 
-- community: citizens' reports on the road in the last 4 hours (observations);
+- community: citizens' reports on the road in the last 4 hours (observations), then
+  "stale" with the last observation time for the rest of the day;
 - historical: a synthetic hourly profile (packages/data/dhaka-road-history.json, made by
   scripts/generate-road-history.py) for the season, day type and hour;
 - weather (shown as "Now"): current rainfall from the open-source Open-Meteo API picks the
@@ -11,6 +12,7 @@
 Each source is reported separately and never presented as another; a weather failure
 does not hide the other two.
 """
+
 import json
 import threading
 import time
@@ -27,6 +29,8 @@ from app.services.road_catalog import CATALOG_PATH, MAIN_ROADS
 
 DHAKA = timezone(timedelta(hours=6), name="Asia/Dhaka")
 COMMUNITY_WINDOW_SECONDS = 4 * 3600
+# An expired observation is shown as "stale" for this long, then the road is unknown again.
+COMMUNITY_STALE_SECONDS = 24 * 3600
 HISTORY = json.loads((CATALOG_PATH.parent / "dhaka-road-history.json").read_text("utf-8"))
 HAZARDS = ("traffic", "waterlogging")
 WATER_CATEGORIES = {"road_flooding", "waterlogging_recurring"}
@@ -51,20 +55,30 @@ def hazard_of(report: Complaint) -> str | None:
 
 
 def _blank_community():
-    return {"status": "none", "reports": 0, "clear_reports": 0, "last_report_at": None, "expires_at": None}
+    return {
+        "status": "none",
+        "reports": 0,
+        "clear_reports": 0,
+        "last_report_at": None,
+        "expires_at": None,
+    }
 
 
 def community_status(db, now: int) -> dict[str, dict]:
-    """Reports from the last 4 hours. The latest report per road and hazard decides:
-    a problem report means "reported" (until 4 hours after it); a clear update means "clear"."""
+    """What citizens had observed by `now`. The latest report per road and hazard decides:
+    a problem report means "reported" and a clear update means "clear", both until 4 hours
+    after it. Older observations are "stale": their time is shown, not a condition."""
     rows = db.scalars(
-        select(Complaint).where(
+        select(Complaint)
+        .where(
             Complaint.road_id.in_(list(MAIN_ROADS)),
-            Complaint.created_at >= now - COMMUNITY_WINDOW_SECONDS,
+            Complaint.created_at >= now - COMMUNITY_STALE_SECONDS,
+            Complaint.created_at <= now,
             Complaint.status.notin_(("false", "resolved")),
             # Blocked reporters and reports under dislike review do not describe the road.
             report_counts_on_map(),
-        ).order_by(Complaint.created_at, Complaint.id)
+        )
+        .order_by(Complaint.created_at, Complaint.id)
     ).all()
     result = {road_id: {hazard: _blank_community() for hazard in HAZARDS} for road_id in MAIN_ROADS}
     for report in rows:
@@ -75,15 +89,14 @@ def community_status(db, now: int) -> dict[str, dict]:
         clear = report.kind == "road_update" and report.condition == "good"
         if report.kind == "road_update" and report.condition not in ("good", "bad"):
             continue
-        if clear:
-            entry["clear_reports"] += 1
-            entry["status"] = "clear"
-            entry["expires_at"] = None
-        else:
-            entry["reports"] += 1
-            entry["status"] = "reported"
-            entry["expires_at"] = report.created_at + COMMUNITY_WINDOW_SECONDS
         entry["last_report_at"] = report.created_at
+        expires_at = report.created_at + COMMUNITY_WINDOW_SECONDS
+        if expires_at <= now:
+            entry["status"] = "stale"
+            continue
+        entry["clear_reports" if clear else "reports"] += 1
+        entry["status"] = "clear" if clear else "reported"
+        entry["expires_at"] = expires_at
     return result
 
 
@@ -114,8 +127,14 @@ def profile_status(at: datetime, band: str) -> tuple[dict, dict[str, dict]]:
     for road_id in MAIN_ROADS:
         profile = HISTORY["roads"].get(road_id)
         result[road_id] = {
-            hazard: ({"probability": (value := profile[hazard][season][day_type][band][local.hour]),
-                      "level": level_for(hazard, value)} if profile else {"probability": None, "level": "unknown"})
+            hazard: (
+                {
+                    "probability": (value := profile[hazard][season][day_type][band][local.hour]),
+                    "level": level_for(hazard, value),
+                }
+                if profile
+                else {"probability": None, "level": "unknown"}
+            )
             for hazard in HAZARDS
         }
     return period, result
@@ -135,8 +154,13 @@ DHAKA_CENTRE = (23.8103, 90.4125)
 
 def _rain(location: dict) -> tuple[float, float, str]:
     current_time = location["current"]["time"]
-    hourly = [value or 0.0 for time_, value in zip(location["hourly"]["time"], location["hourly"]["precipitation"],
-                                                     strict=True) if time_ <= current_time]
+    hourly = [
+        value or 0.0
+        for time_, value in zip(
+            location["hourly"]["time"], location["hourly"]["precipitation"], strict=True
+        )
+        if time_ <= current_time
+    ]
     return float(sum(hourly[-1:])), float(sum(hourly[-3:])), current_time
 
 
@@ -144,12 +168,17 @@ def _fetch_open_meteo() -> dict:
     """One Open-Meteo request: each road centre plus the city centre for a "Dhaka now" summary."""
     road_ids = list(MAIN_ROADS)
     points = [MAIN_ROADS[road_id]["center"] for road_id in road_ids] + [DHAKA_CENTRE]
-    query = urlencode({
-        "latitude": ",".join(f"{lat:.4f}" for lat, _ in points),
-        "longitude": ",".join(f"{lon:.4f}" for _, lon in points),
-        "hourly": "precipitation", "past_hours": 6, "forecast_hours": 1,
-        "current": "precipitation,temperature_2m,weather_code", "timezone": "Asia/Dhaka",
-    })
+    query = urlencode(
+        {
+            "latitude": ",".join(f"{lat:.4f}" for lat, _ in points),
+            "longitude": ",".join(f"{lon:.4f}" for _, lon in points),
+            "hourly": "precipitation",
+            "past_hours": 6,
+            "forecast_hours": 1,
+            "current": "precipitation,temperature_2m,weather_code",
+            "timezone": "Asia/Dhaka",
+        }
+    )
     request = Request(f"{OPEN_METEO_URL}?{query}", headers={"User-Agent": "DubsiBhai road status"})
     with urlopen(request, timeout=10) as response:
         data = json.load(response)
@@ -159,12 +188,20 @@ def _fetch_open_meteo() -> dict:
     roads = {}
     for road_id, location in zip(road_ids, locations, strict=False):
         rain_1h, rain_3h, observed = _rain(location)
-        roads[road_id] = {"rain_mm_1h": round(rain_1h, 1), "rain_mm_3h": round(rain_3h, 1), "observed_at": observed}
+        roads[road_id] = {
+            "rain_mm_1h": round(rain_1h, 1),
+            "rain_mm_3h": round(rain_3h, 1),
+            "observed_at": observed,
+        }
     centre = locations[-1]
     rain_1h, rain_3h, observed = _rain(centre)
-    city = {"temperature_c": centre["current"].get("temperature_2m"),
-            "weather_code": centre["current"].get("weather_code"),
-            "rain_mm_1h": round(rain_1h, 1), "rain_mm_3h": round(rain_3h, 1), "observed_at": observed}
+    city = {
+        "temperature_c": centre["current"].get("temperature_2m"),
+        "weather_code": centre["current"].get("weather_code"),
+        "rain_mm_1h": round(rain_1h, 1),
+        "rain_mm_3h": round(rain_3h, 1),
+        "observed_at": observed,
+    }
     return {"roads": roads, "city": city}
 
 
@@ -186,16 +223,25 @@ def weather_status(fetch=None, clock=time.time) -> dict:
         except (URLError, TimeoutError, OSError, ValueError, KeyError, TypeError):
             if cached and age < WEATHER_STALE_SECONDS:
                 return {**cached, "status": "stale"}
-            return {"status": "unavailable", "fetched_at": None, "roads": {}, "city": None,
-                    "message": "Live rainfall from Open-Meteo is not available right now."}
-        value = {"fetched_at": datetime.now(UTC).isoformat(), "roads": fetched["roads"], "city": fetched.get("city")}
+            return {
+                "status": "unavailable",
+                "fetched_at": None,
+                "roads": {},
+                "city": None,
+                "message": "Live rainfall from Open-Meteo is not available right now.",
+            }
+        value = {
+            "fetched_at": datetime.now(UTC).isoformat(),
+            "roads": fetched["roads"],
+            "city": fetched.get("city"),
+        }
         _weather_cache.update(value=value, at=clock())
         return {**value, "status": "live"}
 
 
 def predicted_now(live: dict, now: datetime) -> dict[str, dict | None]:
     """Combine current Open-Meteo rain with the history for this hour and that much rain."""
-    result = {}
+    result: dict[str, dict | None] = {}
     for road_id in MAIN_ROADS:
         weather = live["roads"].get(road_id)
         if not weather:
@@ -211,13 +257,24 @@ def avoid_now(community: dict, predicted: dict) -> list[dict]:
     """Roads to avoid: reported problems first (actual conditions), then high predicted risk."""
     avoid = []
     for road_id in MAIN_ROADS:
-        reasons = [f"reported_{hazard}" for hazard in HAZARDS if community[road_id][hazard]["status"] == "reported"]
+        reasons = [
+            f"reported_{hazard}"
+            for hazard in HAZARDS
+            if community[road_id][hazard]["status"] == "reported"
+        ]
         now = predicted.get(road_id)
-        reasons += [f"likely_{hazard}" for hazard in HAZARDS if now and now[hazard]["level"] == "high"]
+        reasons += [
+            f"likely_{hazard}" for hazard in HAZARDS if now and now[hazard]["level"] == "high"
+        ]
         if reasons:
             avoid.append({"road_id": road_id, "reasons": reasons})
-    return sorted(avoid, key=lambda row: (not any(r.startswith("reported") for r in row["reasons"]),
-                                          -len(row["reasons"])))
+    return sorted(
+        avoid,
+        key=lambda row: (
+            not any(r.startswith("reported") for r in row["reasons"]),
+            -len(row["reasons"]),
+        ),
+    )
 
 
 def road_status(db, at: datetime | None = None) -> dict:
@@ -228,22 +285,37 @@ def road_status(db, at: datetime | None = None) -> dict:
     period, historical = historical_status(at)
     live = weather_status()
     predicted = predicted_now(live, current)
-    roads = [{
-        "road_id": road_id,
-        "community": community[road_id],
-        "historical": historical[road_id],
-        "weather": predicted[road_id],
-    } for road_id in MAIN_ROADS]
+    roads = [
+        {
+            "road_id": road_id,
+            "community": community[road_id],
+            "historical": historical[road_id],
+            "weather": predicted[road_id],
+        }
+        for road_id in MAIN_ROADS
+    ]
     return {
         "generated_at": current.isoformat(),
         "sources": {
-            "community": {"window_hours": COMMUNITY_WINDOW_SECONDS // 3600, "data_source": "citizen reports"},
-            "historical": {"data_source": HISTORY["data_source"], "notice": HISTORY["notice"],
-                           "at": at.astimezone(DHAKA).isoformat(), **period, "bands": BANDS},
-            "weather": {"data_source": "Open-Meteo + synthetic history", "status": live["status"],
-                        "fetched_at": live["fetched_at"], "city": live.get("city"),
-                        "estimate": "current rain from Open-Meteo applied to the history for this hour and rain",
-                        **({"message": live["message"]} if "message" in live else {})},
+            "community": {
+                "window_hours": COMMUNITY_WINDOW_SECONDS // 3600,
+                "data_source": "citizen reports",
+            },
+            "historical": {
+                "data_source": HISTORY["data_source"],
+                "notice": HISTORY["notice"],
+                "at": at.astimezone(DHAKA).isoformat(),
+                **period,
+                "bands": BANDS,
+            },
+            "weather": {
+                "data_source": "Open-Meteo + synthetic history",
+                "status": live["status"],
+                "fetched_at": live["fetched_at"],
+                "city": live.get("city"),
+                "estimate": "current rain from Open-Meteo applied to the history for this hour and rain",
+                **({"message": live["message"]} if "message" in live else {}),
+            },
         },
         "avoid_now": avoid_now(community, predicted),
         "roads": roads,

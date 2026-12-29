@@ -16,6 +16,23 @@ classifier design in `SYSTEM_DESIGN.md`:
 
 Each row: `id`, `text_bn` (the complaint text), `category` (label).
 
+## Held-out benchmark
+`classifier_benchmark_bn.csv` holds 84 hand-written, fictional complaints
+(14 per category) for testing the classifier on phrasing the templates do not
+produce: informal spellings, mixed Bangla/English, romanized text and easily
+confused categories. Never train on it. `app.train` refuses data that shares a
+text with it, and `python -m app.evaluate_classifier` scores the saved model on
+it. Results: [classifier-benchmark-bn.md](../model-reports/classifier-benchmark-bn.md).
+
+## Romanized and mixed-script complaints
+`drainage_complaints_romanized.csv` adds 180 hand-written, fictional complaints
+(30 per category): 90 romanized Bangla, 48 English and 42 mixed-script, marked
+in its `style` column. They were written for issue #40 so the classifier also
+learns how residents type in Latin script. `python -m app.train` uses this file
+together with `drainage_complaints_bn.csv` by default. The texts avoid the
+benchmark's sentences; `app.experiment_romanized` refuses exact or near copies.
+Provenance and results: [classifier-romanized.md](../model-reports/classifier-romanized.md).
+
 ## How it was generated
 `generate_dataset.py` fills hand-written Bengali sentence templates per
 category with randomized slots: 25 Dhaka-area names, optional time phrases

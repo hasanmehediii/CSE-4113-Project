@@ -48,6 +48,9 @@ services:
 
   ml-service:
     image: ${DUBSIBHAI_REGISTRY:-ghcr.io/hasanmehediii}/dubsibhai-ml-service:${DUBSIBHAI_TAG:-latest}
+    environment:
+      ML_SPEECH_MAX_CONCURRENCY: ${ML_SPEECH_MAX_CONCURRENCY:-2}
+      ML_SPEECH_ADMISSION_SECONDS: ${ML_SPEECH_ADMISSION_SECONDS:-2}
     healthcheck:
       test:
         - CMD
@@ -88,7 +91,7 @@ services:
         uv run --no-sync python -m app.workers.bootstrap
         exec uv run --no-sync uvicorn app.main:app --host 0.0.0.0 --port 8000
     healthcheck:
-      test: ["CMD", "/workspace/apps/api/.venv/bin/python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=5)"]
+      test: ["CMD", "/workspace/apps/api/.venv/bin/python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/ready', timeout=5)"]
       interval: 5s
       timeout: 10s
       start_period: 30s

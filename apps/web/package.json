@@ -12,6 +12,7 @@
     "start": "next start",
     "lint": "eslint .",
     "test": "node --test tests/*.test.mjs && tsx --test tests/*.test.tsx",
+    "test:coverage": "node --test --experimental-test-coverage tests/*.test.mjs && node --import tsx --test --experimental-test-coverage tests/*.test.tsx",
     "typecheck": "next typegen && tsc --noEmit",
     "test:e2e": "playwright test --config e2e/playwright.config.ts"
   },

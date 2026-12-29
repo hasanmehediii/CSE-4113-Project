@@ -1,0 +1,179 @@
+{
+  "model_version": "road-forecast-60m-v1-95802804532e",
+  "trained_at": "2026-12-23T19:25:48.134050+00:00",
+  "data_source": "synthetic",
+  "notice": "Trained on simulated history. Not observed Dhaka traffic or flooding, and not a verified forecast.",
+  "history_file": "dhaka-road-history-hourly.csv",
+  "history_sha256": "1def9e54c9a6ffcf65623e4ced4fc243c9091cfb77483b49711192c16ea4c0e7",
+  "horizon_minutes": 60,
+  "roads": [
+    "dhaka-airport-north",
+    "dhaka-airport-south",
+    "dhaka-mirpur-north",
+    "dhaka-mirpur-central",
+    "dhaka-mirpur-south"
+  ],
+  "features": [
+    "target_hour_sin",
+    "target_hour_cos",
+    "weekday",
+    "is_friday_saturday",
+    "season",
+    "road",
+    "traffic_observed",
+    "traffic_age_h",
+    "waterlogging_observed",
+    "waterlogging_age_h",
+    "rain_1h_mm",
+    "rain_3h_mm"
+  ],
+  "observed_share": 0.5,
+  "rain_share": 0.8,
+  "seed": 42,
+  "sklearn_version": "1.9.1",
+  "evaluation": {
+    "method": "train on earlier hours, test on later hours",
+    "metric": "Brier score (lower is better)",
+    "baseline": "average for the same road and hour",
+    "train_period": [
+      "2024-01-01T04:00:00+06:00",
+      "2024-12-31T23:00:00+06:00"
+    ],
+    "test_period": [
+      "2025-01-01T00:00:00+06:00",
+      "2025-12-31T23:00:00+06:00"
+    ],
+    "training_samples": 43900,
+    "test_samples": 43800,
+    "hazards": {
+      "traffic": {
+        "brier": 0.1542,
+        "baseline_brier": 0.1648,
+        "brier_without_observations_or_rain": 0.1554,
+        "improvement": 0.0642,
+        "training_positives": 15871,
+        "test_positives": 15728
+      },
+      "waterlogging": {
+        "brier": 0.0216,
+        "baseline_brier": 0.0418,
+        "brier_without_observations_or_rain": 0.0398,
+        "improvement": 0.4819,
+        "training_positives": 2128,
+        "test_positives": 1960
+      }
+    },
+    "scenarios": {
+      "fresh": {
+        "traffic": {
+          "samples": 43800,
+          "positives": 15728,
+          "status": "ok",
+          "brier": 0.1542,
+          "baseline_brier": 0.1648,
+          "improvement": 0.0645
+        },
+        "waterlogging": {
+          "samples": 43800,
+          "positives": 1960,
+          "status": "ok",
+          "brier": 0.0183,
+          "baseline_brier": 0.0418,
+          "improvement": 0.5616
+        }
+      },
+      "as_trained": {
+        "traffic": {
+          "samples": 43800,
+          "positives": 15728,
+          "status": "ok",
+          "brier": 0.1542,
+          "baseline_brier": 0.1648,
+          "improvement": 0.0642
+        },
+        "waterlogging": {
+          "samples": 43800,
+          "positives": 1960,
+          "status": "ok",
+          "brier": 0.0216,
+          "baseline_brier": 0.0418,
+          "improvement": 0.4819
+        }
+      },
+      "sparse_reports": {
+        "traffic": {
+          "samples": 43800,
+          "positives": 15728,
+          "status": "ok",
+          "brier": 0.1542,
+          "baseline_brier": 0.1648,
+          "improvement": 0.0643
+        },
+        "waterlogging": {
+          "samples": 43800,
+          "positives": 1960,
+          "status": "ok",
+          "brier": 0.0222,
+          "baseline_brier": 0.0418,
+          "improvement": 0.4695
+        }
+      },
+      "no_reports": {
+        "traffic": {
+          "samples": 43800,
+          "positives": 15728,
+          "status": "ok",
+          "brier": 0.1542,
+          "baseline_brier": 0.1648,
+          "improvement": 0.0644
+        },
+        "waterlogging": {
+          "samples": 43800,
+          "positives": 1960,
+          "status": "ok",
+          "brier": 0.0223,
+          "baseline_brier": 0.0418,
+          "improvement": 0.4652
+        }
+      },
+      "stale_rain": {
+        "traffic": {
+          "samples": 43800,
+          "positives": 15728,
+          "status": "ok",
+          "brier": 0.1554,
+          "baseline_brier": 0.1648,
+          "improvement": 0.0568
+        },
+        "waterlogging": {
+          "samples": 43800,
+          "positives": 1960,
+          "status": "ok",
+          "brier": 0.0326,
+          "baseline_brier": 0.0418,
+          "improvement": 0.2196
+        }
+      },
+      "rain_unavailable": {
+        "traffic": {
+          "samples": 43800,
+          "positives": 15728,
+          "status": "ok",
+          "brier": 0.1555,
+          "baseline_brier": 0.1648,
+          "improvement": 0.0567
+        },
+        "waterlogging": {
+          "samples": 43800,
+          "positives": 1960,
+          "status": "ok",
+          "brier": 0.037,
+          "baseline_brier": 0.0418,
+          "improvement": 0.1139
+        }
+      }
+    },
+    "scenario_min_samples": 100,
+    "stale_rain_hours": 1
+  }
+}

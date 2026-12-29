@@ -49,7 +49,9 @@ def ordered_id() -> str:
             _last_seq = 0
         seq = _last_seq
     rand = uuid.uuid4().int & ((1 << 62) - 1)
-    value = ((ms & ((1 << 48) - 1)) << 80) | (0x7 << 76) | ((seq & 0xFFF) << 64) | (0x2 << 62) | rand
+    value = (
+        ((ms & ((1 << 48) - 1)) << 80) | (0x7 << 76) | ((seq & 0xFFF) << 64) | (0x2 << 62) | rand
+    )
     return str(uuid.UUID(int=value))
 
 
@@ -123,6 +125,22 @@ class WorkerLocation(Base):
     available: Mapped[bool] = mapped_column(Boolean, default=True)
 
 
+class WorkerAvailability(Base):
+    __tablename__ = "worker_availability"
+    __table_args__ = (
+        CheckConstraint(
+            "(is_available = TRUE AND unavailable_since IS NULL) "
+            "OR (is_available = FALSE AND unavailable_since IS NOT NULL)",
+            name="ck_worker_availability_state",
+        ),
+        Index("ix_worker_availability_state", "is_available", "unavailable_since"),
+    )
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id"), primary_key=True)
+    is_available: Mapped[bool] = mapped_column(Boolean)
+    unavailable_since: Mapped[int | None] = mapped_column(BigInteger)
+    updated_at: Mapped[int] = mapped_column(BigInteger, default=now)
+
+
 class Complaint(Base):
     __tablename__ = "complaints"
     __table_args__ = (
@@ -142,7 +160,9 @@ class Complaint(Base):
         Index("ix_complaints_created", "created_at"),
         Index("ix_complaints_incident", "incident_id"),
         Index(
-            "ix_incident_candidates", "category_code", "updated_at",
+            "ix_incident_candidates",
+            "category_code",
+            "updated_at",
             postgresql_where=text("kind = 'complaint' AND incident_id IS NULL"),
             sqlite_where=text("kind = 'complaint' AND incident_id IS NULL"),
         ),
@@ -185,7 +205,7 @@ class ComplaintImage(Base):
 class ComplaintPrediction(Base):
     __tablename__ = "complaint_predictions"
     __table_args__ = (
-        CheckConstraint("status IN ('pending','ready')", name="ck_prediction_status"),
+        CheckConstraint("status IN ('pending','ready','failed')", name="ck_prediction_status"),
         CheckConstraint(
             "confidence IS NULL OR confidence BETWEEN 0 AND 1", name="ck_prediction_confidence"
         ),
@@ -199,6 +219,8 @@ class ComplaintPrediction(Base):
     attempts: Mapped[int] = mapped_column(Integer, default=0)
     next_attempt_at: Mapped[int] = mapped_column(BigInteger, default=now)
     classified_at: Mapped[int | None] = mapped_column(BigInteger)
+    # Short code only (see classify_reports); never report text or raw model output.
+    failure_reason: Mapped[str | None] = mapped_column(String(40))
 
 
 class ComplaintVote(Base):
@@ -255,7 +277,9 @@ class Resolution(Base):
         ),
         Index("ix_resolutions_complaint", "complaint_id", "created_at"),
         Index(
-            "uq_resolution_current", "complaint_id", unique=True,
+            "uq_resolution_current",
+            "complaint_id",
+            unique=True,
             postgresql_where=text("superseded_at IS NULL"),
             sqlite_where=text("superseded_at IS NULL"),
         ),
@@ -290,7 +314,8 @@ class ModerationCase(Base):
     __tablename__ = "moderation_cases"
     __table_args__ = (
         CheckConstraint(
-            "kind IN ('false_complaint','worker_dispute','disliked_report')", name="ck_moderation_kind"
+            "kind IN ('false_complaint','worker_dispute','disliked_report')",
+            name="ck_moderation_kind",
         ),
         CheckConstraint("status IN ('open','dismissed','actioned')", name="ck_moderation_status"),
         Index("ix_moderation_queue", "status", "created_at"),
@@ -351,3 +376,18 @@ class Notification(Base):
     source_key: Mapped[str] = mapped_column(String(160), unique=True)
     created_at: Mapped[int] = mapped_column(BigInteger, default=now)
     read_at: Mapped[int | None] = mapped_column(BigInteger)
+
+
+class MediaUpload(Base):
+    __tablename__ = "media_uploads"
+    __table_args__ = (
+        CheckConstraint("kind IN ('image','voice_note')", name="ck_media_upload_kind"),
+        Index("ix_media_uploads_owner", "owner_id", "created_at"),
+        Index("ix_media_uploads_unpublished", "published_at", "created_at"),
+    )
+    filename: Mapped[str] = mapped_column(String(64), primary_key=True)
+    owner_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True)
+    kind: Mapped[str] = mapped_column(String(20))
+    created_at: Mapped[int] = mapped_column(BigInteger, default=now)
+    published_at: Mapped[int | None] = mapped_column(BigInteger)
+    complaint_id: Mapped[str | None] = mapped_column(ForeignKey("complaints.id"), index=True)

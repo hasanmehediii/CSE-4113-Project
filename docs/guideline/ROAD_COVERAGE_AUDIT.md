@@ -124,7 +124,7 @@ then change `packages/data/dhaka-road-segment-mapping.json`, retrain
 
 | What the user sees | Source | How it is shown |
 | --- | --- | --- |
-| Community reports and road updates (views 01 and 02) | Real users' reports and confirmed cleanups | Solid road colours; good updates expire after 24 hours |
+| Community reports and road updates (views 01 and 02) | Real users' reports and confirmed cleanups | Solid road colours; road updates expire after 4 hours; a confirmed repair shows as good for 24 hours |
 | Predicted risk (view 03) | Random-forest model trained on the **synthetic** dataset | "SYNTHETIC MODEL · DEMO" badge, dashed lines, "not a verified forecast", "uncalibrated" labels |
 | Scenario rainfall in view 03 | Typed by the user | Hint under the input (added in this task) |
 | Dhaka weather widget (home page) | Open-Meteo live weather model | Note that predictions do not use it (added in this task) |

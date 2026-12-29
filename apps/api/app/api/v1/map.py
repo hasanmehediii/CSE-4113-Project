@@ -1,5 +1,6 @@
 import json
 from datetime import UTC, datetime
+from typing import Literal
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
@@ -10,9 +11,16 @@ from sqlalchemy import func, select
 from app.core.config import get_settings
 from app.core.dependencies import Database
 from app.models.civic import Area, Category, Complaint, Road, now
-from app.services.civic_service import OPEN, incident_counts_on_map, report_counts_on_map
+from app.services.civic_service import (
+    OPEN,
+    active_complaint_reports,
+    incident_counts_on_map,
+    report_counts_on_map,
+    road_complaint_counts,
+)
 from app.services.road_catalog import MAIN_ROADS
-from app.services.road_status import road_status
+from app.services.road_forecast import forecast_inputs, forecast_response
+from app.services.road_status import COMMUNITY_WINDOW_SECONDS, road_status
 
 router = APIRouter(tags=["Public map"])
 
@@ -48,34 +56,62 @@ def roads(
         query = query.where(Road.area_id == area_id)
     catalog = db.scalars(query.order_by(Road.name).offset(offset).limit(limit)).all()
     ids = [r.id for r in catalog]
-    last_reports = dict(db.execute(
-        select(Complaint.road_id, func.max(Complaint.created_at))
-        .where(Complaint.road_id.in_(ids), Complaint.status != "false", report_counts_on_map())
-        .group_by(Complaint.road_id)
-    ).all()) if ids else {}
+    complaint_reports = active_complaint_reports().cte()
+    active_counts = (
+        {
+            row.road_id: row
+            for row in db.execute(
+                road_complaint_counts(complaint_reports).where(complaint_reports.c.road_id.in_(ids))
+            )
+        }
+        if ids
+        else {}
+    )
+    last_reports = (
+        dict(
+            db.execute(
+                select(Complaint.road_id, func.max(Complaint.created_at))
+                .where(
+                    Complaint.road_id.in_(ids), Complaint.status != "false", report_counts_on_map()
+                )
+                .group_by(Complaint.road_id)
+            ).all()
+        )
+        if ids
+        else {}
+    )
     # Restrict observations to selected roads. Reports never expose account contact/NID data.
     reports = (
         db.scalars(
             select(Complaint)
-            .where(Complaint.road_id.in_(ids), Complaint.status != "false", Complaint.incident_id.is_(None),
-                   incident_counts_on_map())
+            .where(
+                Complaint.road_id.in_(ids),
+                Complaint.status != "false",
+                Complaint.incident_id.is_(None),
+                incident_counts_on_map(),
+            )
             .order_by(Complaint.created_at.desc(), Complaint.id)
         ).all()
         if ids
         else []
     )
-    grouped = {}
+    grouped: dict[str, list[Complaint]] = {}
     for report in reports:
-        grouped.setdefault(report.road_id, []).append(report)
+        if report.road_id is not None:
+            grouped.setdefault(report.road_id, []).append(report)
     results = []
     for road in catalog:
         geometry = MAIN_ROADS.get(road.id, {})
         latitude, longitude = geometry.get("center", [road.latitude, road.longitude])
         rows = grouped.get(road.id, [])
-        active = [r for r in rows if r.kind == "complaint" and r.status in OPEN]
+        active = active_counts.get(road.id)
         recent_updates = [
-            r for r in rows if r.kind == "road_update" and r.created_at >= now() - 86400
+            r
+            for r in rows
+            if r.kind == "road_update" and r.created_at > now() - COMMUNITY_WINDOW_SECONDS
         ]
+        # `rows` is newest first. An expired observation keeps its time but not its condition.
+        observed_at = next((r.created_at for r in rows if r.kind == "road_update"), None)
         confirmed = [r for r in rows if r.status == "resolved" and r.updated_at >= now() - 86400]
         latest = max(recent_updates + confirmed, key=lambda r: r.updated_at, default=None)
         condition = (
@@ -89,6 +125,15 @@ def roads(
                 else "unknown"
             )
         )
+        source = (
+            "complaints"
+            if active
+            else None
+            if latest is None
+            else "repair"
+            if latest.status == "resolved"
+            else "observation"
+        )
         historical = len(
             [r for r in rows if r.kind == "complaint" and r.created_at >= now() - 90 * 86400]
         )
@@ -100,8 +145,14 @@ def roads(
                 "latitude": latitude,
                 "longitude": longitude,
                 "condition": condition,
-                "open_complaints": len(active),
+                "condition_source": source,
+                "open_complaints": active.incident_count if active else 0,
+                "open_reports": active.report_count if active else 0,
                 "last_report_at": last_reports.get(road.id),
+                "last_observed_at": observed_at,
+                "observation_expires_at": observed_at + COMMUNITY_WINDOW_SECONDS
+                if observed_at
+                else None,
                 "historical_reports_90d": historical,
                 "sensitivity": "high" if historical >= 3 else "insufficient_data",
                 "sensitivity_source": "historical_report_count",
@@ -111,10 +162,30 @@ def roads(
                 "segment_from": geometry.get("from"),
                 "segment_to": geometry.get("to"),
                 "geometry_source": geometry.get("geometry_source"),
-                "geometry_attribution": "© OpenStreetMap contributors" if geometry.get("osm_way_ids") else None,
+                "geometry_attribution": "© OpenStreetMap contributors"
+                if geometry.get("osm_way_ids")
+                else None,
             }
         )
     return results
+
+
+@router.get("/map/complaint-scale")
+def complaint_scale():
+    """Colour ranges for `open_reports`, shared by the map legend and the road details."""
+    starts = get_settings().map_complaint_thresholds
+    return {
+        "thresholds": starts,
+        "ranges": [{"min": 0, "max": 0}]
+        + [
+            {"min": start, "max": end - 1 if end else None}
+            for start, end in zip(starts, [*starts[1:], None], strict=True)
+        ],
+        "count_field": "open_reports",
+        "incident_field": "open_complaints",
+        "definition": "Valid complaint reports attached to active incidents, including grouped reports. "
+        "False, resolved and hidden reports and road observations are excluded.",
+    }
 
 
 @router.get("/map/road-status")
@@ -128,24 +199,65 @@ def map_road_status(db: Database, at: AwareDatetime | None = None):
 
 @router.get("/map/predictions")
 def predictions(
-    at: AwareDatetime,
+    db: Database,
+    at: AwareDatetime | None = None,
+    mode: Literal["scenario", "forecast"] = "scenario",
     rainfall_mm: float = Query(default=0, ge=0, le=150, allow_inf_nan=False),
     forecast_horizon_min: int = Query(default=60, ge=30, le=120),
 ):
-    """Public scenario inference; the browser never calls the internal ML service."""
+    """Public inference; the browser never calls the internal ML service.
+
+    `mode=scenario` (default) answers for the target time `at` and the rainfall you give.
+    `mode=forecast` forecasts 60 minutes after the issue time `at` (default now) from road
+    history, recent citizen reports and rain observed by the issue time; `rainfall_mm` is not
+    used. `inputs.weather` describes the rain actually sent, `inputs.weather_provider` the
+    Open-Meteo result."""
+    if at is None and mode == "scenario":
+        raise HTTPException(422, "Choose a date and time for the scenario")
+    at = at or datetime.now(UTC)
+    if mode == "forecast" and forecast_horizon_min != 60:
+        raise HTTPException(422, "The road forecast supports only the 60-minute horizon")
     if forecast_horizon_min not in (30, 60, 120):
         raise HTTPException(422, "Forecast horizon must be 30, 60 or 120 minutes")
     if abs(at.timestamp() - datetime.now(UTC).timestamp()) > 7 * 86400:
         raise HTTPException(422, "Choose a time within seven days of now")
-    payload = json.dumps({"at": at.isoformat(), "rainfall_mm": rainfall_mm,
-                          "forecast_horizon_min": forecast_horizon_min}).encode()
+    if mode == "forecast":
+        inputs = forecast_inputs(db, at)
+        db.close()  # Return the connection before waiting for the ML service.
+        result = forecast_response(
+            ask_ml(
+                "/road-forecast/predict", {"issued_at": at.isoformat(), "roads": inputs["roads"]}
+            ),
+            at,
+            inputs,
+        )
+        if result is None:
+            raise HTTPException(502, INVALID_PREDICTION)
+        return result
+    result = ask_ml(
+        "/road-risk/predict",
+        {
+            "at": at.isoformat(),
+            "rainfall_mm": rainfall_mm,
+            "forecast_horizon_min": forecast_horizon_min,
+        },
+    )
+    if not valid_forecast(result, forecast_horizon_min):
+        raise HTTPException(502, INVALID_PREDICTION)
+    return result
+
+
+def ask_ml(path: str, payload: dict):
+    """POST to the ML service; every failure becomes a reason the map can show."""
     request = Request(
-        get_settings().ml_service_url.rstrip("/") + "/road-risk/predict",
-        data=payload, headers={"Content-Type": "application/json"}, method="POST",
+        get_settings().ml_service_url.rstrip("/") + path,
+        data=json.dumps(payload).encode(),
+        headers={"Content-Type": "application/json"},
+        method="POST",
     )
     try:
         with urlopen(request, timeout=10) as response:
-            result = json.load(response)
+            return json.load(response)
     except HTTPError as error:
         raise HTTPException(*ml_failure(error)) from None
     except (URLError, TimeoutError, OSError):
@@ -154,9 +266,6 @@ def predictions(
         ) from None
     except ValueError:
         raise HTTPException(502, INVALID_PREDICTION) from None
-    if not valid_forecast(result, forecast_horizon_min):
-        raise HTTPException(502, INVALID_PREDICTION)
-    return result
 
 
 INVALID_PREDICTION = "The ML service returned an invalid prediction response. Try again."
@@ -179,7 +288,8 @@ def valid_forecast(result, horizon: int) -> bool:
     if result.get("forecast_horizon_min", horizon) != horizon:
         return False
     return all(
-        isinstance(road, dict) and isinstance(road.get("road_id"), str)
+        isinstance(road, dict)
+        and isinstance(road.get("road_id"), str)
         and _probability(road.get("waterlogging_probability"))
         and _probability(road.get("traffic_probability"))
         for road in result["roads"]
@@ -193,7 +303,9 @@ def ml_failure(error: HTTPError) -> tuple[int, str]:
     except (ValueError, AttributeError, OSError):
         detail = None
     if error.code == 503:
-        reason = detail if isinstance(detail, str) and detail else "The road-risk model is not loaded."
+        reason = (
+            detail if isinstance(detail, str) and detail else "The road-risk model is not loaded."
+        )
         return 503, f"Road prediction unavailable. {reason[:400]}"
     if error.code == 422 and isinstance(detail, str) and detail:
         # A scenario the loaded model cannot serve, e.g. a legacy model and a 30-minute horizon.
@@ -214,7 +326,11 @@ def hotspots(db: Database):
             func.avg(Complaint.latitude),
             func.avg(Complaint.longitude),
         )
-        .where(Complaint.kind == "complaint", Complaint.status.in_(OPEN), Complaint.incident_id.is_(None))
+        .where(
+            Complaint.kind == "complaint",
+            Complaint.status.in_(OPEN),
+            Complaint.incident_id.is_(None),
+        )
         .group_by(lat_cell, lon_cell)
         .order_by(func.count().desc())
         .limit(100)

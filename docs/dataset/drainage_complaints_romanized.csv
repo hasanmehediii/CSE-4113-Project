@@ -1,0 +1,181 @@
+id,text_bn,category,style
+rbd01,amader goli r drain ta moyla te bondho hoye gese,blocked_drain,romanized
+rbd02,nalar mukh e plastic r bottle atke ache pani jaite parena,blocked_drain,romanized
+rbd03,dren e kada jome bhorat hoye gese kew poriskar kore na,blocked_drain,romanized
+rbd04,drain jam hoye ache 3 din dhore,blocked_drain,romanized
+rbd05,bazar er pechoner nala ta abarjona diye bhora,blocked_drain,romanized
+rbd06,nordomar moddhe poly bag atkay gese pani shore na,blocked_drain,romanized
+rbd07,drainer jali te pata r kagoj jome block,blocked_drain,romanized
+rbd08,city corporation drain clean korche na moila jome ase,blocked_drain,romanized
+rbd09,drain ekdom choke hoye gese pani beriye jete pare na,blocked_drain,romanized
+rbd10,nala te bali r ita pore pani atke ase,blocked_drain,romanized
+rbd11,The drain beside our lane is clogged with plastic and mud.,blocked_drain,english
+rbd12,Garbage has choked the drain and water is not flowing at all.,blocked_drain,english
+rbd13,Please clear the blocked drain in front of the market.,blocked_drain,english
+rbd14,Drain has been blocked by construction sand for a week.,blocked_drain,english
+rbd15,The roadside drain is full of waste and completely jammed.,blocked_drain,english
+rbd16,Nobody has cleaned the drain this year so it is fully blocked.,blocked_drain,english
+rbd17,গলির drain টা পুরা jammed হয়ে আছে,blocked_drain,mixed
+rbd18,ড্রেনে plastic আর bottle আটকে আছে pani নামছে না,blocked_drain,mixed
+rbd19,নালার মুখে garbage জমে block হয়ে গেছে,blocked_drain,mixed
+rbd20,drain cleaning কেউ করে না সব moyla জমে আছে,blocked_drain,mixed
+rbd21,ড্রেন clogged তাই রাস্তার পাশে পানি দাঁড়িয়ে থাকে,blocked_drain,mixed
+rbd22,nalar bhitore boro boro moylar bosta,blocked_drain,romanized
+rbd23,drainer pipe moyla te atkano pani nambar jayga nai,blocked_drain,romanized
+rbd24,dhaka south er ei goli te drain block,blocked_drain,romanized
+rbd25,Drain blocked near the school gate kindly clean it soon,blocked_drain,english
+rbd26,রাস্তার drain এ কাদা আর পাতা জমে বন্ধ,blocked_drain,mixed
+rbd27,nordoma bondho hoye moshar upodrob barse,blocked_drain,romanized
+rbd28,drain er mukh ta concrete er tukra diye atkano,blocked_drain,romanized
+rbd29,Our drain is blocked again after the last cleaning.,blocked_drain,english
+rbd30,ড্রেন block থাকায় বৃষ্টির pani সরে না,blocked_drain,mixed
+rom01,manhole er dhakna nei rastar majhe gorto,open_manhole,romanized
+rom02,menhol er dhakona churi hoye gese,open_manhole,romanized
+rom03,mainhole khola pore ache rate kichu dekha jay na,open_manhole,romanized
+rom04,footpath er manhole er dhakna bhanga keu pore jabe,open_manhole,romanized
+rom05,manhole er lid ta shore gese ordhek khola,open_manhole,romanized
+rom06,goli r modhe manhole cover chara gorto bacchara khelte jay,open_manhole,romanized
+rom07,rastar mor e lohar dhakna nai shudhu gorto,open_manhole,romanized
+rom08,manhole er dhakna debe gese gari pore jete pare,open_manhole,romanized
+rom09,ek jon rickshaw wala khola manhole e pore gese,open_manhole,romanized
+rom10,manhole er cover er charpash bhenge boro gorto,open_manhole,romanized
+rom11,There is an uncovered manhole in the middle of the road.,open_manhole,english
+rom12,The manhole lid was stolen and the hole is left open.,open_manhole,english
+rom13,Broken manhole cover on the footpath is dangerous for children.,open_manhole,english
+rom14,Someone fell into the open manhole last night.,open_manhole,english
+rom15,Please replace the missing manhole cover near the mosque.,open_manhole,english
+rom16,Open manhole with no warning sign on the main road.,open_manhole,english
+rom17,রাস্তার মাঝে manhole open পড়ে আছে,open_manhole,mixed
+rom18,ম্যানহোলের cover নাই বাচ্চাদের জন্য dangerous,open_manhole,mixed
+rom19,manhole এর ঢাকনা ভাঙা রাতে accident হতে পারে,open_manhole,mixed
+rom20,ফুটপাতে manhole lid চুরি হয়ে গেছে,open_manhole,mixed
+rom21,ঢাকনা ছাড়া manhole এ একজন পড়ে আহত,open_manhole,mixed
+rom22,manhole khola tai lokjon ita diye ghire rekhese,open_manhole,romanized
+rom23,dhakna chara manhole e pani bhora bojha jay na,open_manhole,romanized
+rom24,manhole er dhakna ulte pore ache rastay,open_manhole,romanized
+rom25,The concrete slab over the manhole has collapsed.,open_manhole,english
+rom26,manhole cover missing রাস্তায় বড় গর্ত,open_manhole,mixed
+rom27,rastar dhar e manhole er mukh ekdom khola,open_manhole,romanized
+rom28,manhole er dhakna nai please taratari lagan,open_manhole,romanized
+rom29,An open manhole outside the bus stop needs a cover urgently.,open_manhole,english
+rom30,manhole এর মুখ খোলা কোনো barricade নাই,open_manhole,mixed
+rrf01,ajker brishtite rasta pani te dube gese,road_flooding,romanized
+rrf02,bristir por main road e hatu pani gari choltese na,road_flooding,romanized
+rrf03,ek ghontar brishti te puro rasta pukur hoye gese,road_flooding,romanized
+rrf04,rastay komor pani rickshaw o jaite parche na,road_flooding,romanized
+rrf05,shokal theke brishti rasta dube gese school e jete parlam na,road_flooding,romanized
+rrf06,rastar pani dokan er bhitore dhuke gese,road_flooding,romanized
+rrf07,brishti thamar porei rastay onek pani,road_flooding,romanized
+rrf08,ajke prothom bar emon pani uthse rastay,road_flooding,romanized
+rrf09,bus stand er shamne rasta dube gese bus bondho,road_flooding,romanized
+rrf10,kal rater jhor brishti te rasta tolay gese,road_flooding,romanized
+rrf11,The road is under water after this afternoon's heavy rain.,road_flooding,english
+rrf12,Knee deep water on the main road and cars are stuck.,road_flooding,english
+rrf13,Heavy rain flooded the street and shops are taking in water.,road_flooding,english
+rrf14,The road became a river after one hour of rain.,road_flooding,english
+rrf15,Flooded road today an ambulance could not get through.,road_flooding,english
+rrf16,Street flooding right now we cannot walk to the bus stop.,road_flooding,english
+rrf17,আজকের rain এ রাস্তা পুরা flooded,road_flooding,mixed
+rrf18,বৃষ্টির পর road এ হাঁটু পানি car চলছে না,road_flooding,mixed
+rrf19,রাস্তা underwater হয়ে গেছে office যেতে পারছি না,road_flooding,mixed
+rrf20,heavy rain এর পর রাস্তায় কোমর পানি,road_flooding,mixed
+rrf21,আজ সকালে road flood হয়ে traffic বন্ধ,road_flooding,mixed
+rrf22,rasta te eto pani je motor cycle bondho hoye gese,road_flooding,romanized
+rrf23,ajke brishti te amader rasta ekdom dube ache,road_flooding,romanized
+rrf24,pani te rastar gorto dekha jay na gari ulte gese,road_flooding,romanized
+rrf25,Sudden flooding on the road after the storm this morning.,road_flooding,english
+rrf26,রাস্তায় এখন flood water কেউ হাঁটতে পারছে না,road_flooding,mixed
+rrf27,brishti r pani te rasta bondho rickshaw bhara double,road_flooding,romanized
+rrf28,road puro pani te dhaka ajke ber hote parini,road_flooding,romanized
+rrf29,The whole road is flooded since the rain started an hour ago.,road_flooding,english
+rrf30,আজকে road এ এত pani যে bus আটকে আছে,road_flooding,mixed
+rwr01,proti borshay ei goli te pani jome thake,waterlogging_recurring,romanized
+rwr02,protibar brishti hole ekoi jaygay jolaboddhota,waterlogging_recurring,romanized
+rwr03,bochor er por bochor ei rasta pani te dube thake,waterlogging_recurring,romanized
+rwr04,jolabaddhota ekhane niyomito shomossha shthayi shomadhan dorkar,waterlogging_recurring,romanized
+rwr05,proti bochor june july te bashar shamne pani jome,waterlogging_recurring,romanized
+rwr06,borsha elei ei mor e pani nambe na shoptaho dhore,waterlogging_recurring,romanized
+rwr07,ekhane shob shomoy pani jome thake notun kichu na,waterlogging_recurring,romanized
+rwr08,onek bar obhijog korechi tobuo proti mashe pani jome,waterlogging_recurring,romanized
+rwr09,ei jayga ta nichu tai shara mousum pani thake,waterlogging_recurring,romanized
+rwr10,5 bochor dhore ei goli te jolaboddhota hocche,waterlogging_recurring,romanized
+rwr11,This lane gets waterlogged every single monsoon.,waterlogging_recurring,english
+rwr12,Same spot floods every time it rains we need a permanent fix.,waterlogging_recurring,english
+rwr13,Waterlogging here happens every year and nothing is done.,waterlogging_recurring,english
+rwr14,Water stands in this area for weeks every rainy season.,waterlogging_recurring,english
+rwr15,This is the fourth time this month the same road is waterlogged.,waterlogging_recurring,english
+rwr16,Recurring waterlogging at this junction for many years.,waterlogging_recurring,english
+rwr17,প্রতি borsha তে এই goli তে পানি জমে,waterlogging_recurring,mixed
+rwr18,every rain এ একই জায়গায় জলাবদ্ধতা,waterlogging_recurring,mixed
+rwr19,প্রতি বছর same জায়গায় waterlogging permanent solution চাই,waterlogging_recurring,mixed
+rwr20,এখানে always পানি জমে থাকে years ধরে,waterlogging_recurring,mixed
+rwr21,monsoon আসলেই এই রাস্তা প্রতিবার ডুবে,waterlogging_recurring,mixed
+rwr22,protibar brishti te school er math e pani jome thake,waterlogging_recurring,romanized
+rwr23,drain poriskar er por o proti borshay pani dariye thake,waterlogging_recurring,romanized
+rwr24,ei mash e tin bar ekoi rasta te pani jomlo,waterlogging_recurring,romanized
+rwr25,Every year the same street stays under water for days.,waterlogging_recurring,english
+rwr26,জলাবদ্ধতা এখানে regular problem প্রতি monsoon এ,waterlogging_recurring,mixed
+rwr27,amader elakay borsha kale shob shomoy jolaboddhota,waterlogging_recurring,romanized
+rwr28,proti bochor ekoi obostha keu shthayi kaj kore na,waterlogging_recurring,romanized
+rwr29,The same corner floods with every rain and has for years.,waterlogging_recurring,english
+rwr30,প্রত্যেক বার rain হলে এই মোড়ে পানি জমে,waterlogging_recurring,mixed
+rso01,sewerage line fete rastay nongra pani,sewage_overflow,romanized
+rso02,suarej er pani goli te chorie porche bhishon gondho,sewage_overflow,romanized
+rso03,toilet er pani ulte ashche building e,sewage_overflow,romanized
+rso04,poyonishkashon line leak kore moyla pani jomse,sewage_overflow,romanized
+rso05,septic tank upche moila rastay jacche,sewage_overflow,romanized
+rso06,swarage er kalo pani bashar nich tolay dhuktese,sewage_overflow,romanized
+rso07,paikhanar line er pani rastay bhashche,sewage_overflow,romanized
+rso08,manhole diye nongra pani uthe ashche gondhe thaka jay na,sewage_overflow,romanized
+rso09,sewer er pani khabar panir line e mishe jacche mone hoy,sewage_overflow,romanized
+rso10,brishti chara o rastay nongra moyla pani,sewage_overflow,romanized
+rso11,Sewage is overflowing into the street and it smells terrible.,sewage_overflow,english
+rso12,The sewer line burst and dirty water entered our building.,sewage_overflow,english
+rso13,Toilet waste water is coming back up through the floor drain.,sewage_overflow,english
+rso14,Septic tank overflow is spreading filth on the road.,sewage_overflow,english
+rso15,Black sewage water is leaking near the mosque gate.,sewage_overflow,english
+rso16,Sewage overflow here is a health risk for the children.,sewage_overflow,english
+rso17,sewer line burst হয়ে রাস্তায় নোংরা পানি,sewage_overflow,mixed
+rso18,স্যুয়ারেজের water উপচে পড়ছে খুব smell,sewage_overflow,mixed
+rso19,toilet এর pani উল্টে আসছে সবার bathroom এ,sewage_overflow,mixed
+rso20,septic tank overflow হয়ে গলিতে ময়লা,sewage_overflow,mixed
+rso21,sewage এর কালো পানি বাসায় ঢুকছে,sewage_overflow,mixed
+rso22,suarej upche rastay mol bhashche,sewage_overflow,romanized
+rso23,sewer er nongra pani overflow hoye puro goli bhashay dise,sewage_overflow,romanized
+rso24,shanitary line er pani rastay diarrhea er bhoy,sewage_overflow,romanized
+rso25,Dirty sewer water comes out of the manhole even without rain.,sewage_overflow,english
+rso26,sewerage leak এর জন্য রাস্তায় dirty পানি,sewage_overflow,mixed
+rso27,bathroom er line diye moyla pani ber hocche,sewage_overflow,romanized
+rso28,sewer pipe fata tai bashar shamne gondho pani,sewage_overflow,romanized
+rso29,Raw sewage is pooling in front of the shops.,sewage_overflow,english
+rso30,পয়ঃ line leak করে নোংরা water জমে আছে,sewage_overflow,mixed
+rot01,thikadar rasta khure rekhe chole gese kaj hoy na,other,romanized
+rot02,notun drain er naksha kothay pabo jante chai,other,romanized
+rot03,drain poriskar er lok kobe ashbe,other,romanized
+rot04,construction er bali rastar upore rekhe dise,other,romanized
+rot05,dhonnobad drain poriskar kora hoyeche ekhon bhalo,other,romanized
+rot06,amar ager obhijog er kono update pai nai,other,romanized
+rot07,helpline e phone dile keu dhore na,other,romanized
+rot08,ward e aro dustbin bosano dorkar,other,romanized
+rot09,drainage niye ekta meeting korle bhalo hoto,other,romanized
+rot10,drain er kaj ordhek kore bondho rakha,other,romanized
+rot11,When will the drain repair work in our area start?,other,english
+rot12,Thank you the drain was cleaned last week.,other,english
+rot13,I have not received any update on my previous complaint.,other,english
+rot14,Contractor left the road dug up for months.,other,english
+rot15,Please share the drainage map for our ward.,other,english
+rot16,Suggestion: put more waste bins along the canal road.,other,english
+rot17,drain repair এর কাজ কবে শুরু হবে,other,mixed
+rot18,আগের complaint এর কোনো update পাইনি,other,mixed
+rot19,construction material রাস্তার উপর রাখা,other,mixed
+rot20,thank you ড্রেন clean করার জন্য,other,mixed
+rot21,ড্রেনেজ department এর helpline কাজ করে না,other,mixed
+rot22,rastar pashe obaidh pipe connection dicche keu,other,romanized
+rot23,footpath unchu korar kaj cholche drain er ki hobe,other,romanized
+rot24,drain er dhal thik moto deya hoy nai engineer pathan,other,romanized
+rot25,Who is responsible for the drains in this ward?,other,english
+rot26,নতুন drain এর design দেখতে চাই,other,mixed
+rot27,road repair er por footpath er tiles ar boshano hoy nai,other,romanized
+rot28,drain er upor dokan bosiye dise kaj korte shomossha,other,romanized
+rot29,The canal side walkway project has stopped halfway.,other,english
+rot30,suggestion এলাকায় public toilet দরকার,other,mixed

@@ -26,6 +26,7 @@
 <p align="center">
   <a href="#high-level-architecture">Architecture</a> &nbsp;·&nbsp;
   <a href="#problem-context">Problem &amp; Solution</a> &nbsp;·&nbsp;
+  <a href="#screenshots">Screenshots</a> &nbsp;·&nbsp;
   <a href="#features">Features</a> &nbsp;·&nbsp;
   <a href="#survey-analysis-and-statistics">Survey</a> &nbsp;·&nbsp;
   <a href="#how-to-run">How to Run</a> &nbsp;·&nbsp;
@@ -58,8 +59,8 @@
 
 - [Project structure](docs/architecture/MONOREPO_ARCHITECTURE.md)
 - [System design](docs/architecture/SYSTEM_DESIGN.md)
-- [Developer setup: run the complete project](DEVELOPMENT.md)
-- [Team work distribution: Moin, Biplob, Nafisha and Mehedi](TEAM_WORK_DISTRIBUTION.md)
+- [Developer setup](#how-to-run)
+- [Team roles and responsibilities](#team-details)
 - [Civic app setup and workflows](docs/guideline/CIVIC_DEVELOPMENT.md)
 - [Live map, Google Maps switch and road-risk model](docs/guideline/LIVE_MAP.md)
 - [Automatic release versions after dev-to-main merges](docs/guideline/RELEASES.md)
@@ -110,6 +111,37 @@ Despite the recurring impact, residents and municipal teams face three structura
 
 ---
 
+## Screenshots
+
+These screenshots show DubsiBhai with demo data, including a sample blocked drain on Green Road.
+
+<table>
+  <tr>
+    <td width="50%">
+      <strong>Home page</strong><br>
+      <a href="docs/screenshots/home.jpg"><img src="docs/screenshots/home.jpg" width="400" alt="DubsiBhai home page with links to report an issue and explore the Dhaka map"></a>
+    </td>
+    <td width="50%">
+      <strong>Dhaka city map</strong><br>
+      <a href="docs/screenshots/map.jpg"><img src="docs/screenshots/map.jpg" width="400" alt="Dhaka city map with highlighted roads and a sample community report in the Road watch panel"></a>
+    </td>
+  </tr>
+  <tr>
+    <td>
+      <strong>Citizen report form</strong><br>
+      <a href="docs/screenshots/report.jpg"><img src="docs/screenshots/report.jpg" width="400" alt="Citizen report form with a blocked drain description, voice note controls and a captured GPS location"></a>
+    </td>
+    <td>
+      <strong>Worker dashboard</strong><br>
+      <a href="docs/screenshots/worker.jpg"><img src="docs/screenshots/worker.jpg" width="400" alt="Worker dashboard showing the assigned Green Road blocked drain complaint"></a>
+    </td>
+  </tr>
+</table>
+
+Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright).
+
+---
+
 ## Features
 
 Status reviewed against the checked-in implementation. *"Implemented"* indicates a working application path in the codebase.
@@ -139,6 +171,11 @@ Ten citizens reporting the same blockage create **one incident, ten preserved re
 - Assignment, completion, verification, and status are shared while each reporter's evidence remains individually accessible.
 - Points are awarded only once an incident is verified by **5 verified citizens** or **3 approved workers** (1 point per distinct reporter per incident). Five citizen dislikes route an incident to the mayor for false-report review.
 - Road observations remain independent, and resolved or false incidents are never reused for new blockages.
+
+### ML evaluation
+
+- The complaint classifier got 54 of 84 independently written fictional complaints right (macro F1 of 0.649). It got 2 of 11 Latin-script examples right. [Classifier benchmark and reproduction steps](docs/model-reports/classifier-benchmark-bn.md)
+- On simulated road history, the 60-minute waterlogging forecast reduced Brier score by 48% relative to a road-by-hour baseline under the training input assumptions. The reduction fell to 22% with hour-old rain readings and 11% without rain data. [Forecast results across all six input scenarios](docs/model-reports/road-forecast-60m.md)
 
 ### Current gaps & verification notes
 

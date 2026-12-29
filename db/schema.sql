@@ -139,6 +139,18 @@ CREATE TABLE worker_applications (
 
 CREATE INDEX ix_worker_review_queue ON worker_applications (status, submitted_at);
 
+CREATE TABLE worker_availability (
+	user_id VARCHAR(36) NOT NULL,
+	is_available BOOLEAN NOT NULL,
+	unavailable_since BIGINT,
+	updated_at BIGINT NOT NULL,
+	PRIMARY KEY (user_id),
+	CONSTRAINT ck_worker_availability_state CHECK ((is_available = TRUE AND unavailable_since IS NULL) OR (is_available = FALSE AND unavailable_since IS NOT NULL)),
+	FOREIGN KEY(user_id) REFERENCES users (id)
+);
+
+CREATE INDEX ix_worker_availability_state ON worker_availability (is_available, unavailable_since);
+
 CREATE TABLE worker_locations (
 	user_id VARCHAR(36) NOT NULL,
 	latitude FLOAT NOT NULL,
@@ -245,8 +257,9 @@ CREATE TABLE complaint_predictions (
 	attempts INTEGER NOT NULL,
 	next_attempt_at BIGINT NOT NULL,
 	classified_at BIGINT,
+	failure_reason VARCHAR(40),
 	PRIMARY KEY (complaint_id),
-	CONSTRAINT ck_prediction_status CHECK (status IN ('pending','ready')),
+	CONSTRAINT ck_prediction_status CHECK (status IN ('pending','ready','failed')),
 	CONSTRAINT ck_prediction_confidence CHECK (confidence IS NULL OR confidence BETWEEN 0 AND 1),
 	FOREIGN KEY(complaint_id) REFERENCES complaints (id),
 	FOREIGN KEY(predicted_category) REFERENCES complaint_categories (code)
@@ -366,6 +379,22 @@ CREATE TABLE resolution_votes (
 	FOREIGN KEY(resolution_id) REFERENCES resolutions (id),
 	FOREIGN KEY(user_id) REFERENCES users (id)
 );
+CREATE TABLE media_uploads (
+	filename VARCHAR(64) NOT NULL,
+	owner_id VARCHAR(36) NOT NULL,
+	kind VARCHAR(20) NOT NULL,
+	created_at BIGINT NOT NULL,
+	published_at BIGINT,
+	complaint_id VARCHAR(36),
+	PRIMARY KEY (filename),
+	CONSTRAINT ck_media_upload_kind CHECK (kind IN ('image','voice_note')),
+	FOREIGN KEY(owner_id) REFERENCES users (id),
+	FOREIGN KEY(complaint_id) REFERENCES complaints (id)
+);
+CREATE INDEX ix_media_uploads_owner_id ON media_uploads (owner_id);
+CREATE INDEX ix_media_uploads_complaint_id ON media_uploads (complaint_id);
+CREATE INDEX ix_media_uploads_owner ON media_uploads (owner_id, created_at);
+CREATE INDEX ix_media_uploads_unpublished ON media_uploads (published_at, created_at);
 
 CREATE EXTENSION IF NOT EXISTS cube;
 CREATE EXTENSION IF NOT EXISTS earthdistance;
@@ -390,5 +419,5 @@ INSERT INTO complaint_categories (code, label, base_priority) VALUES
 ('traffic_jam', 'Traffic jam', 50),
 ('other', 'Other civic issue', 40);
 CREATE TABLE alembic_version (version_num varchar(32) PRIMARY KEY);
-INSERT INTO alembic_version VALUES ('20261213_09');
+INSERT INTO alembic_version VALUES ('20261228_12');
 COMMIT;

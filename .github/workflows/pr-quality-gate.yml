@@ -1,0 +1,295 @@
+name: PR Quality Gate
+
+on:
+  pull_request:
+    branches:
+      - main
+      - dev
+  workflow_dispatch:
+
+concurrency:
+  group: pr-quality-gate-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  web-quality:
+    name: Web Quality Gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: apps/web
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install dependencies
+        run: npx --yes pnpm@10.34.5 install --frozen-lockfile
+
+      - name: Lint
+        run: npx --yes pnpm@10.34.5 lint
+
+      - name: Format check (changed files)
+        if: github.event_name == 'pull_request'
+        working-directory: .
+        run: |
+          mapfile -t changed_files < <(
+            git diff --name-only --diff-filter=ACMR "origin/${{ github.base_ref }}" HEAD -- \
+              'apps/web/*.ts' 'apps/web/*.tsx' 'apps/web/*.js' 'apps/web/*.mjs' 'apps/web/*.cjs' 'apps/web/*.css' \
+              'apps/web/**/*.ts' 'apps/web/**/*.tsx' 'apps/web/**/*.js' 'apps/web/**/*.mjs' 'apps/web/**/*.cjs' 'apps/web/**/*.css'
+          )
+          if [ "${#changed_files[@]}" -eq 0 ]; then
+            echo "No changed Web source files to format-check."
+            exit 0
+          fi
+          npx --yes prettier@3.5.3 --check "${changed_files[@]}"
+
+      - name: Type check
+        run: npx --yes pnpm@10.34.5 typecheck
+
+      - name: Unit tests and coverage
+        run: npx --yes pnpm@10.34.5 test:coverage
+
+      - name: Build
+        run: npx --yes pnpm@10.34.5 build
+
+  api-quality:
+    name: API Quality Gate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: apps/api
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: dubsibhai
+          POSTGRES_PASSWORD: local-dev-only
+          POSTGRES_DB: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U dubsibhai -d postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install uv
+        run: python -m pip install uv==0.11.24
+
+      - name: Sync dependencies
+        run: uv sync --locked
+
+      - name: Lint
+        run: uv run ruff check app tests
+
+      - name: Format check (changed files)
+        if: github.event_name == 'pull_request'
+        working-directory: .
+        run: |
+          mapfile -t changed_py < <(
+            git diff --name-only --diff-filter=ACMR "origin/${{ github.base_ref }}" HEAD -- 'apps/api/*.py' 'apps/api/**/*.py'
+          )
+          if [ "${#changed_py[@]}" -eq 0 ]; then
+            echo "No changed API Python files to format-check."
+            exit 0
+          fi
+          apps/api/.venv/bin/ruff format --check "${changed_py[@]}"
+
+      - name: Type check (changed files)
+        if: github.event_name == 'pull_request'
+        working-directory: .
+        run: |
+          mapfile -t changed_py < <(
+            git diff --name-only --diff-filter=ACMR "origin/${{ github.base_ref }}" HEAD -- 'apps/api/app/*.py' 'apps/api/app/**/*.py'
+          )
+          if [ "${#changed_py[@]}" -eq 0 ]; then
+            echo "No changed API app Python files to type-check."
+            exit 0
+          fi
+          uv --directory apps/api run --with mypy mypy --ignore-missing-imports --follow-imports=silent "${changed_py[@]/#apps\/api\//}"
+
+      - name: Start MongoDB and wait for readiness
+        timeout-minutes: 3
+        run: |
+          docker run --detach --name api-ci-mongodb \
+            --env GLIBC_TUNABLES=glibc.pthread.rseq=1 \
+            --publish 127.0.0.1:27017:27017 mongo:8.0.34
+          for attempt in {1..30}; do
+            if docker exec api-ci-mongodb mongosh --quiet \
+              --eval 'quit(db.adminCommand({ping: 1}).ok === 1 ? 0 : 1)'; then
+              exit 0
+            fi
+            if [ "$(docker inspect --format '{{.State.Running}}' api-ci-mongodb)" != "true" ]; then
+              echo "::error::MongoDB exited before becoming ready"
+              exit 1
+            fi
+            sleep 2
+          done
+          echo "::error::MongoDB did not become ready within 60 seconds"
+          exit 1
+
+      - name: Unit tests and coverage
+        run: uv run --with pytest-cov pytest -q --cov=app --cov-report=term-missing --cov-report=xml:coverage-api.xml
+        env:
+          RUN_POSTGRES_TESTS: "1"
+          TEST_POSTGRES_ADMIN_URL: postgresql+psycopg://dubsibhai:local-dev-only@127.0.0.1:5432/postgres
+          TEST_MONGODB_URL: mongodb://127.0.0.1:27017
+
+      - name: Upload API coverage report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: api-coverage-report
+          path: apps/api/coverage-api.xml
+          if-no-files-found: ignore
+
+      - name: Build verification
+        run: |
+          uv run python -m compileall -q app
+          uv run python -c "import app.main; print('API app import OK')"
+
+      - name: MongoDB failure diagnostics
+        if: failure()
+        run: |
+          docker inspect --format '::notice title=MongoDB container state::exit={{.State.ExitCode}}; error={{.State.Error}}; oom={{.State.OOMKilled}}' api-ci-mongodb || true
+          docker logs --tail 30 api-ci-mongodb 2>&1 |
+            sed -e 's/%/%25/g' -e 's/\r/%0D/g' -e 's/^/::notice title=MongoDB startup log::/' || true
+
+      - name: Remove CI MongoDB container
+        if: always()
+        run: docker rm --force api-ci-mongodb > /dev/null 2>&1 || true
+
+  ml-service-quality:
+    name: ML Service Quality Gate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: apps/ml-service
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install uv
+        run: python -m pip install uv==0.11.24
+
+      - name: Sync dependencies
+        run: uv sync --locked
+
+      - name: Lint
+        run: uv run ruff check app tests
+
+      - name: Format check (changed files)
+        if: github.event_name == 'pull_request'
+        working-directory: .
+        run: |
+          mapfile -t changed_py < <(
+            git diff --name-only --diff-filter=ACMR "origin/${{ github.base_ref }}" HEAD -- 'apps/ml-service/*.py' 'apps/ml-service/**/*.py'
+          )
+          if [ "${#changed_py[@]}" -eq 0 ]; then
+            echo "No changed ML Service Python files to format-check."
+            exit 0
+          fi
+          apps/ml-service/.venv/bin/ruff format --check "${changed_py[@]}"
+
+      - name: Type check (changed files)
+        if: github.event_name == 'pull_request'
+        working-directory: .
+        run: |
+          mapfile -t changed_py < <(
+            git diff --name-only --diff-filter=ACMR "origin/${{ github.base_ref }}" HEAD -- 'apps/ml-service/app/*.py' 'apps/ml-service/app/**/*.py'
+          )
+          if [ "${#changed_py[@]}" -eq 0 ]; then
+            echo "No changed ML Service app Python files to type-check."
+            exit 0
+          fi
+          uv --directory apps/ml-service run --with mypy mypy --ignore-missing-imports --follow-imports=silent "${changed_py[@]/#apps\/ml-service\//}"
+
+      - name: Unit tests and coverage
+        run: uv run --with pytest-cov pytest -q --cov=app --cov-report=term-missing --cov-report=xml:coverage-ml.xml
+
+      - name: Upload ML Service coverage report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ml-service-coverage-report
+          path: apps/ml-service/coverage-ml.xml
+          if-no-files-found: ignore
+
+      - name: Build verification
+        run: |
+          uv run python -m compileall -q app
+          uv run python -c "import app.main; print('ML Service app import OK')"
+
+  scripts-quality:
+    name: Scripts & Release Quality Gate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Launcher unit tests
+        run: python -m unittest discover -s scripts/tests -v
+
+      - name: Release script unit tests and coverage
+        run: node --test --experimental-test-coverage scripts/tests/release.test.cjs
+
+  quality-gate:
+    name: Quality Gate
+    needs:
+      - web-quality
+      - api-quality
+      - ml-service-quality
+      - scripts-quality
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Evaluate quality gate results
+        run: |
+          {
+            echo "## PR Quality Gate Summary"
+            echo ""
+            echo "| Check | Result |"
+            echo "| --- | --- |"
+            echo "| Web Quality Gate | ${{ needs.web-quality.result }} |"
+            echo "| API Quality Gate | ${{ needs.api-quality.result }} |"
+            echo "| ML Service Quality Gate | ${{ needs.ml-service-quality.result }} |"
+            echo "| Scripts & Release Quality Gate | ${{ needs.scripts-quality.result }} |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          if [[ "${{ needs.web-quality.result }}" != "success" ]] ||
+             [[ "${{ needs.api-quality.result }}" != "success" ]] ||
+             [[ "${{ needs.ml-service-quality.result }}" != "success" ]] ||
+             [[ "${{ needs.scripts-quality.result }}" != "success" ]]; then
+            echo "::error::One or more PR Quality Gate checks failed."
+            exit 1
+          fi

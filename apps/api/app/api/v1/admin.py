@@ -26,9 +26,10 @@ from app.schemas.civic import (
     RoadInput,
 )
 from app.services import civic_service as service
+from app.services.worker_availability_service import evaluate_unavailable_alert
 
 router = APIRouter(prefix="/admin", tags=["Administration"], dependencies=[Depends(require_csrf)])
-Admin = Annotated[object, Depends(require_roles("admin"))]
+Admin = Annotated[User, Depends(require_roles("admin"))]
 
 
 @router.get("/users")
@@ -83,7 +84,7 @@ def applications(
         select(WorkerApplication, User)
         .join(User, User.id == WorkerApplication.user_id)
         .where(WorkerApplication.status == status)
-        .order_by(WorkerApplication.submitted_at)
+        .order_by(WorkerApplication.submitted_at.asc(), WorkerApplication.user_id.asc())
         .offset(offset)
         .limit(30)
     ).all()
@@ -135,7 +136,7 @@ def moderation(
     rows = db.scalars(
         select(ModerationCase)
         .where(ModerationCase.status == status)
-        .order_by(ModerationCase.created_at.desc())
+        .order_by(ModerationCase.created_at.desc(), ModerationCase.id.desc())
         .offset(offset)
         .limit(30)
     ).all()
@@ -164,7 +165,7 @@ def moderation(
             {
                 "id": row.id,
                 "subject_user_id": row.subject_user_id,
-                "subject_name": subject.name,
+                "subject_name": subject.name if subject else row.subject_user_id,
                 "complaint_id": row.complaint_id,
                 "kind": row.kind,
                 "status": row.status,
@@ -181,18 +182,25 @@ def case_review(case_id: str, data: CaseReviewInput, admin: Admin, db: Database)
     return service.review_case(db, case_id, admin, data)
 
 
+@router.get("/worker-availability-alert")
+def worker_availability_alert(admin: Admin, db: Database):
+    return evaluate_unavailable_alert(db)
+
+
 @router.get("/analytics")
 def analytics(admin: Admin, db: Database):
     statuses = dict(
-        db.execute(select(Complaint.status, func.count()).where(
-            Complaint.incident_id.is_(None)
-        ).group_by(Complaint.status)).all()
+        db.execute(
+            select(Complaint.status, func.count())
+            .where(Complaint.incident_id.is_(None))
+            .group_by(Complaint.status)
+        ).all()
     )
     categories = dict(
         db.execute(
-            select(Complaint.category_code, func.count()).where(
-                Complaint.incident_id.is_(None)
-            ).group_by(Complaint.category_code)
+            select(Complaint.category_code, func.count())
+            .where(Complaint.incident_id.is_(None))
+            .group_by(Complaint.category_code)
         ).all()
     )
     areas = db.execute(
@@ -218,17 +226,19 @@ def analytics(admin: Admin, db: Database):
     ).all()
     return {
         "total_reports": db.scalar(select(func.count()).select_from(Complaint)),
-        "incident_count": db.scalar(select(func.count()).select_from(Complaint).where(
-            Complaint.kind == "complaint", Complaint.incident_id.is_(None)
-        )),
+        "incident_count": db.scalar(
+            select(func.count())
+            .select_from(Complaint)
+            .where(Complaint.kind == "complaint", Complaint.incident_id.is_(None))
+        ),
         "by_status": statuses,
         "by_category": categories,
         "by_area": [{"area": a, "total": n, "resolved": r} for a, n, r in areas],
         "leaders": [{"id": i, "name": n, "points": p} for i, n, p in leaders],
         "unmapped_reports": db.scalar(
-            select(func.count()).select_from(Complaint).where(
-                Complaint.road_id.is_(None), Complaint.incident_id.is_(None)
-            )
+            select(func.count())
+            .select_from(Complaint)
+            .where(Complaint.road_id.is_(None), Complaint.incident_id.is_(None))
         ),
         "users": db.scalar(select(func.count()).select_from(User)),
         "workers": db.scalar(select(func.count()).select_from(User).where(User.role == "worker")),
