@@ -110,11 +110,15 @@ def prune_abandoned_uploads(
     ts = now() if current_time is None else current_time
     cutoff = ts - ttl
 
+    # A report may be claiming a draft right now. Skip its lock and hold our
+    # own locks until commit so no new claim can race with unlinking the file.
     stale = db.scalars(
-        select(MediaUpload).where(
+        select(MediaUpload)
+        .where(
             MediaUpload.published_at.is_(None),
             MediaUpload.created_at <= cutoff,
         )
+        .with_for_update(skip_locked=True)
     ).all()
 
     removed = 0

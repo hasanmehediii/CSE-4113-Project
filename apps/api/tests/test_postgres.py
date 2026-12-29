@@ -20,6 +20,7 @@ from sqlalchemy import create_engine, func, select, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.orm import sessionmaker
 
+from app.core.config import get_settings
 from app.models.civic import (
     Assignment,
     Complaint,
@@ -35,6 +36,7 @@ from app.models.civic import (
 from app.models.user import User
 from app.schemas.civic import ComplaintInput, EvidenceInput, ResolutionInput
 from app.services import civic_service as service
+from app.services.media_service import claim_media_uploads, prune_abandoned_uploads, register_upload
 from app.workers.project_events import project_batch
 
 pytestmark = pytest.mark.skipif(
@@ -143,6 +145,27 @@ def test_migration_snapshot_indexes_and_spatial_search(databases):
             r.id for r in service.list_complaints(db, latitude=23.75, longitude=90.375, radius_km=1)
         ]
         assert not service.list_complaints(db, latitude=23.9, longitude=90.55, radius_km=1)
+
+
+def test_cleanup_skips_draft_being_published(databases, tmp_path, monkeypatch):
+    factory, _ = databases
+    monkeypatch.setattr(get_settings(), "media_directory", tmp_path)
+    filename = f"{uuid.uuid4().hex}.jpg"
+    path = tmp_path / filename
+    path.write_bytes(b"photo")
+    with factory() as publisher, factory() as cleanup:
+        user = User(name="Media owner", email="media-owner@example.com", email_verified=True)
+        publisher.add(user)
+        publisher.flush()
+        draft = register_upload(publisher, user.id, filename, "image")
+        draft.created_at = 1
+        publisher.commit()
+
+        claim_media_uploads(publisher, user.id, [f"/media/{filename}"], kind="image")
+        assert prune_abandoned_uploads(cleanup, max_age_seconds=1, current_time=10) == 0
+        cleanup.commit()
+        publisher.commit()
+        assert path.is_file()
 
 
 def test_concurrent_false_threshold_deducts_once(databases):
